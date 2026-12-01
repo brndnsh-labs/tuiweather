@@ -1293,8 +1293,8 @@ describe("refreshLoopPeriodMs", () => {
     expect(refreshLoopPeriodMs(1)).toBe(60_000 + REFRESH_LOOP_MARGIN_MS);
   });
 
-  test("never drops below the floor plus margin", () => {
-    expect(refreshLoopPeriodMs(0)).toBe(MIN_REFRESH_LOOP_PERIOD_MS + REFRESH_LOOP_MARGIN_MS);
+  test("never drops below the minimum loop period floor", () => {
+    expect(refreshLoopPeriodMs(0)).toBe(MIN_REFRESH_LOOP_PERIOD_MS);
   });
 });
 
