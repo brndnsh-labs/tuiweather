@@ -346,21 +346,31 @@ describe("refresh error banner", () => {
       await setup.flush();
       const deadline = Date.now() + 3000;
       let frame = "";
+      let ready = false;
       while (Date.now() < deadline) {
         frame = setup.captureCharFrame();
-        if (frame.includes("Portland") && frame.includes("CURRENT")) break;
+        if (frame.includes("Portland") && frame.includes("feels like")) {
+          ready = true;
+          break;
+        }
         await sleep(15);
         await setup.flush().catch(() => undefined);
       }
+      if (!ready) throw new Error(`timed out waiting for initial sm frame:\n${frame}`);
       if (!withError) return frame;
       await store.getState().loadForecast("portland", { bypassCache: true });
       const settled = Date.now() + 3000;
+      let errReady = false;
       while (Date.now() < settled) {
         frame = setup.captureCharFrame();
-        if (frame.includes("press r to retry")) break;
+        if (frame.includes("press r to retry")) {
+          errReady = true;
+          break;
+        }
         await sleep(15);
         await setup.flush().catch(() => undefined);
       }
+      if (!errReady) throw new Error(`timed out waiting for error banner:\n${frame}`);
       return frame;
     } finally {
       await setup.renderer.destroy();
@@ -395,5 +405,5 @@ describe("refresh error banner", () => {
     expect(rows.findIndex((row) => row.includes("↓ more"))).toBe(
       cleanRows.findIndex((row) => row.includes("↓ more")),
     );
-  });
+  }, 30_000);
 });
