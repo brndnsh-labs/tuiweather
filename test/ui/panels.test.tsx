@@ -7,6 +7,7 @@ import { App, estimateMainContentRows, MAIN_CHROME_ROWS } from "../../src/app/Ap
 import { createStoreInstance, type ForecastFetcher, type WeatherStore } from "../../src/app/store";
 import { normalizeForecast } from "../../src/lib/providers/openmeteo/normalize";
 import { forecastResponseSchema } from "../../src/lib/providers/openmeteo/schemas";
+import { displayWidth } from "../../src/lib/weather/format";
 import type { NormalizedForecast } from "../../src/lib/weather/types";
 import portlandFixture from "../fixtures/openmeteo/portland.json";
 import { stubNullAirQualityFetcher } from "../helpers";
@@ -316,4 +317,93 @@ describe("panels config toggles", () => {
     expect(frame2).not.toContain("▔");
     expect(frame2).not.toContain("Rain");
   });
+});
+
+describe("refresh error banner", () => {
+  const LONG_ERROR =
+    "openmeteo request failed: upstream gateway timed out after 10000ms while fetching the forecast";
+
+  async function settledFrame(withError: boolean): Promise<string> {
+    let calls = 0;
+    const fetcher: ForecastFetcher = () => {
+      calls += 1;
+      if (withError && calls > 1) return Promise.reject(new Error(LONG_ERROR));
+      return Promise.resolve({ forecast: fixtureForecast(), stale: false });
+    };
+    const dir = await mkdtemp(join(tmpdir(), "tuiweather-panels-test-"));
+    tmpDirs.push(dir);
+    await writeFile(join(dir, "config.toml"), configToml({}), "utf8");
+    const store = createStoreInstance({
+      configPath: join(dir, "config.toml"),
+      fetchForecast: fetcher,
+      fetchAirQuality: stubNullAirQualityFetcher,
+    });
+    const setup = await testRender(<App store={store} nowMs={Date.parse(NOW)} nowUtc={NOW} />, {
+      width: 48,
+      height: 18,
+    });
+    try {
+      await setup.flush();
+      const deadline = Date.now() + 3000;
+      let frame = "";
+      let ready = false;
+      while (Date.now() < deadline) {
+        frame = setup.captureCharFrame();
+        if (frame.includes("Portland") && frame.includes("feels like")) {
+          ready = true;
+          break;
+        }
+        await sleep(15);
+        await setup.flush().catch(() => undefined);
+      }
+      if (!ready) throw new Error(`timed out waiting for initial sm frame:\n${frame}`);
+      if (!withError) return frame;
+      await store.getState().loadForecast("portland", { bypassCache: true });
+      const settled = Date.now() + 3000;
+      let errReady = false;
+      while (Date.now() < settled) {
+        frame = setup.captureCharFrame();
+        if (frame.includes("press r to retry")) {
+          errReady = true;
+          break;
+        }
+        await sleep(15);
+        await setup.flush().catch(() => undefined);
+      }
+      if (!errReady) throw new Error(`timed out waiting for error banner:\n${frame}`);
+      return frame;
+    } finally {
+      await setup.renderer.destroy();
+    }
+  }
+
+  test("a long error stays a four-row box at 48x18 and does not clip the main panel", async () => {
+    const clean = await settledFrame(false);
+    const frame = await settledFrame(true);
+    const rows = frame.split("\n");
+
+    const top = rows.findIndex((row) => row.includes("┌─error") || row.includes("┌─ error"));
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(rows[top + 1]).toContain("openmeteo request failed");
+    expect(rows[top + 1]).toContain("…");
+    expect(rows[top + 2]).toContain("press r to retry");
+    expect(rows[top + 3]).toMatch(/^└─+┘/);
+    expect(rows[top + 4]).toContain("observatory");
+
+    for (const row of rows.slice(top, top + 4)) {
+      expect(displayWidth(row.trimEnd())).toBeLessThanOrEqual(48);
+    }
+    expect(rows[top + 1]?.trimEnd().endsWith("│")).toBe(true);
+    expect(rows[top + 2]?.trimEnd().endsWith("│")).toBe(true);
+
+    expect(clean).toContain("↓ more");
+    expect(frame).toContain("↓ more");
+    expect(rows.filter((row) => row.includes("↓ more"))).toHaveLength(1);
+
+    const cleanRows = clean.split("\n");
+    expect(rows.findIndex((row) => row.includes("observatory"))).toBe(top + 4);
+    expect(rows.findIndex((row) => row.includes("↓ more"))).toBe(
+      cleanRows.findIndex((row) => row.includes("↓ more")),
+    );
+  }, 30_000);
 });
