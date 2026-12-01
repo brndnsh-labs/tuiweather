@@ -2,6 +2,7 @@ import { useKeyboard } from "@opentui/react";
 import { useState } from "react";
 import type { WeatherStore } from "../../app/store";
 import type { TuiConfig } from "../../lib/config/schema";
+import { truncateCells } from "../../lib/weather/format";
 import { usePalette } from "../../theme/tokens";
 import { buildLocationEntry, LocationPicker } from "../search/SearchOverlay";
 
@@ -12,11 +13,6 @@ interface FirstRunProps {
   width: number;
   height: number;
   quit(): void;
-}
-
-function truncateTo(text: string, width: number): string {
-  if (text.length <= width) return text;
-  return `${text.slice(0, Math.max(0, width - 1))}…`;
 }
 
 export function FirstRun({ store, width, height, quit }: FirstRunProps) {
@@ -63,7 +59,7 @@ export function FirstRun({ store, width, height, quit }: FirstRunProps) {
     return (
       <box width="100%" height="100%" justifyContent="center" alignItems="center">
         <text fg={palette.fg}>
-          {truncateTo("tuiweather · resize to 32+ cols · q quit", Math.max(1, width))}
+          {truncateCells("tuiweather · resize to 32+ cols · q quit", Math.max(1, width - 1))}
         </text>
       </box>
     );
@@ -103,7 +99,7 @@ export function FirstRun({ store, width, height, quit }: FirstRunProps) {
   }
 
   const panelWidth = Math.min(64, width);
-  const innerWidth = Math.max(1, panelWidth - 2);
+  const innerWidth = Math.max(1, panelWidth - 5);
   if (step === "welcome") {
     return (
       <box width="100%" height="100%" justifyContent="center" alignItems="center">
@@ -118,22 +114,25 @@ export function FirstRun({ store, width, height, quit }: FirstRunProps) {
           gap={1}
         >
           <text fg={palette.fg} bg={palette.surface}>
-            {truncateTo("Live weather, rain timing, and forecasts in your terminal.", innerWidth)}
+            {truncateCells(
+              "Live weather, rain timing, and forecasts in your terminal.",
+              innerWidth,
+            )}
           </text>
           {width >= 48 ? (
             <text fg={palette.fgDim} bg={palette.surface}>
-              {truncateTo("/ search · r refresh · u units · l locations", innerWidth)}
+              {truncateCells("/ search · r refresh · u units · l locations", innerWidth)}
             </text>
           ) : (
             <text fg={palette.fgDim} bg={palette.surface}>
-              {truncateTo("/ search · r refresh · u units", innerWidth)}
+              {truncateCells("/ search · r refresh · u units", innerWidth)}
             </text>
           )}
           <text fg={palette.fgDim} bg={palette.surface}>
-            {truncateTo("? help · q quit", innerWidth)}
+            {truncateCells("? help · q quit", innerWidth)}
           </text>
           <text fg={palette.accent} bg={palette.surface}>
-            {truncateTo("enter/esc continue · s skip · q quit", innerWidth)}
+            {truncateCells("enter/esc continue · s skip · q quit", innerWidth)}
           </text>
         </box>
       </box>
@@ -159,7 +158,7 @@ export function FirstRun({ store, width, height, quit }: FirstRunProps) {
           {units === "metric" ? "›" : " "} Celsius · km/h
         </text>
         <text fg={palette.fgDim} bg={palette.surface}>
-          {truncateTo("↑↓ choose · enter continue · esc back · q quit", innerWidth)}
+          {truncateCells("↑↓ choose · enter continue · esc back · q quit", innerWidth)}
         </text>
       </box>
     </box>
