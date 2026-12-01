@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AirQuality, GeoPoint } from "../../weather/types";
 import { errorReason, httpError, readJsonCapped } from "../http";
 import { ProviderError } from "../types";
-import { assertSameOrigin } from "./client";
+import { fetchOpenMeteo } from "./client";
 import { apiErrorBodySchema, LOCAL_NAIVE_TIME, MAX_REASON_CHARS } from "./schemas";
 
 export const AIR_QUALITY_ENDPOINT = "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -57,22 +57,7 @@ function normalizeAirQuality(data: AqResponse): AirQuality {
 }
 
 export async function fetchAirQuality(location: GeoPoint): Promise<AirQuality> {
-  const requestUrl = buildAirQualityUrl(location);
-  let res: Response;
-  try {
-    res = await fetch(requestUrl, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
-    });
-  } catch (cause) {
-    throw new ProviderError(
-      "openmeteo air-quality request failed before an HTTP response",
-      "openmeteo",
-      cause,
-    );
-  }
-
-  assertSameOrigin(res, requestUrl, "air-quality");
+  const res = await fetchOpenMeteo(buildAirQualityUrl(location), "air-quality", TIMEOUT_MS);
 
   let body: unknown;
   try {

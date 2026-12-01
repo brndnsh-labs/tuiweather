@@ -282,11 +282,27 @@ describe("fetchForecast redirect policy", () => {
     expect(init?.redirect).toBe("error");
   });
 
-  test("surfaces a redirect rejection as ProviderError", async () => {
+  test("surfaces a Bun redirect rejection as redirected off-origin without leaking the URL", async () => {
     globalThis.fetch = (() =>
-      Promise.reject(new TypeError("unexpected redirect"))) as unknown as typeof fetch;
+      Promise.reject(
+        new TypeError(
+          'UnexpectedRedirect fetching "https://api.open-meteo.com/v1/forecast?latitude=45.52&longitude=-122.67"',
+        ),
+      )) as unknown as typeof fetch;
     const error = await captureProviderError(fetchForecast(PORTLAND));
-    expect(error.message).toContain("before an HTTP response");
+    expect(error.message).toBe("openmeteo forecast redirected off-origin");
+    expect(error.message).not.toContain("http");
+    expect(error.message).not.toContain("?");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("surfaces a nested Node redirect cause as redirected off-origin", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError("fetch failed", { cause: new Error("unexpected redirect") }),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(fetchForecast(PORTLAND));
+    expect(error.message).toBe("openmeteo forecast redirected off-origin");
     expect(error.cause).toBeInstanceOf(TypeError);
   });
 

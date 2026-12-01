@@ -1,7 +1,7 @@
-import { causeSuffix, errorReason, httpError, readJsonCapped, sanitizeText } from "../http";
+import { errorReason, httpError, readJsonCapped, sanitizeText } from "../http";
 import type { GeocodingResult } from "../types";
 import { ProviderError } from "../types";
-import { assertSameOrigin } from "./client";
+import { fetchOpenMeteo } from "./client";
 import { apiErrorBodySchema, geocodingResponseSchema, MAX_REASON_CHARS } from "./schemas";
 
 const GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search";
@@ -50,22 +50,7 @@ export function parseGeocodingResponse(body: unknown, status = 200): GeocodingRe
 }
 
 export async function searchLocations(query: string, count = 8): Promise<GeocodingResult[]> {
-  const requestUrl = buildGeocodingUrl(query, count);
-  let res: Response;
-  try {
-    res = await fetch(requestUrl, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
-    });
-  } catch (cause) {
-    throw new ProviderError(
-      `openmeteo geocoding request failed before an HTTP response${causeSuffix(cause)}`,
-      "openmeteo",
-      cause,
-    );
-  }
-
-  assertSameOrigin(res, requestUrl, "geocoding");
+  const res = await fetchOpenMeteo(buildGeocodingUrl(query, count), "geocoding", TIMEOUT_MS);
 
   let body: unknown;
   try {

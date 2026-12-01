@@ -261,11 +261,27 @@ describe("searchLocations redirect policy", () => {
     expect(init?.redirect).toBe("error");
   });
 
-  test("surfaces a redirect rejection as ProviderError", async () => {
+  test("surfaces a Bun redirect rejection as redirected off-origin without leaking the URL", async () => {
     globalThis.fetch = (() =>
-      Promise.reject(new TypeError("unexpected redirect"))) as unknown as typeof fetch;
+      Promise.reject(
+        new TypeError(
+          'UnexpectedRedirect fetching "https://geocoding-api.open-meteo.com/v1/search?name=boston"',
+        ),
+      )) as unknown as typeof fetch;
     const error = await captureProviderError(searchLocations("boston"));
-    expect(error.message).toContain("before an HTTP response");
+    expect(error.message).toBe("openmeteo geocoding redirected off-origin");
+    expect(error.message).not.toContain("http");
+    expect(error.message).not.toContain("?");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("surfaces a nested Node redirect cause as redirected off-origin", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError("fetch failed", { cause: new Error("unexpected redirect") }),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(searchLocations("boston"));
+    expect(error.message).toBe("openmeteo geocoding redirected off-origin");
     expect(error.cause).toBeInstanceOf(TypeError);
   });
 
