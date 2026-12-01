@@ -53,6 +53,10 @@ export function handleKey(
     // useKeyboard hook); defer to them here so one escape doesn't also silently drop inspect.
     if (api.searchOpen()) return;
     if (api.locationsOpen()) return;
+    if (api.helpOpen()) {
+      api.toggleHelp();
+      return;
+    }
     if (api.hourlyInspectOpen()) {
       api.exitHourlyInspect();
       return;
@@ -61,10 +65,16 @@ export function handleKey(
       api.setFocused(null);
       return;
     }
-    if (api.helpOpen()) {
-      api.toggleHelp();
-      return;
-    }
+    return;
+  }
+  if (
+    name === "?" &&
+    api.helpOpen() &&
+    !api.searchOpen() &&
+    !api.locationsOpen() &&
+    !api.dayDetailOpen()
+  ) {
+    api.toggleHelp();
     return;
   }
   if (api.searchOpen() || api.locationsOpen() || api.helpOpen() || api.dayDetailOpen()) return;
