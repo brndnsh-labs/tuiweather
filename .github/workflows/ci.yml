@@ -72,8 +72,8 @@ jobs:
 
       - name: Smoke
         run: |
-          # Live calls to api.open-meteo.com: retry transient upstream 5xx
-          # instead of failing the job on a momentary blip.
+          # Local calls to scripts/smoke-stub.ts: retry transient local stub /
+          # startup readiness races instead of failing before localhost binds.
           retry() {
             local tries=3 delay=15 i=0
             while [ "$i" -lt "$tries" ]; do

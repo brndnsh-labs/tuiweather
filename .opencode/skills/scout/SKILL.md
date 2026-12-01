@@ -44,7 +44,7 @@ What each lens looks for *here*, with the real smells.
 - `°F` arithmetic in `features/` — display-only math belongs behind format.ts.
 
 ## Terminal alignment
-- Emoji presentation or variation-selector glyphs (U+FE0F) — breaks single-cell alignment.
+- Condition icons using bare default-emoji glyphs (`⛅`/`☔` without `U+FE0F`) or measured with `.length` instead of `base + U+FE0F` occupying `CONDITION_ICON_CELLS` (2) columns via `displayWidth`/`truncateCells`, and non-icon glyphs (`☂ ❄ ▁▂▃▄▅▆▇█ ↑↗→ °`) carrying variation selectors instead of staying single-cell.
 - Single-line strings exactly at container width: last glyph wraps onto a new row and shifts everything below (`seriesWidthFor` exists for this).
 - Char grids built per slot (`cells[i] = "10a"` emits three chars for one slot) instead of writing `label[k]` into individual slots.
 - `°` routed through custom-font rendering — font-rendered text has no degree glyph. Plain `text` handles it.

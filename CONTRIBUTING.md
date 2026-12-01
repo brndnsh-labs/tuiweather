@@ -13,15 +13,17 @@ bun run dev        # run the TUI locally
 
 ## Gates
 
-CI runs all three on every PR and they are required checks on `main`. Run them locally before pushing:
+CI runs all four (`bun run verify`) on every PR and they are required checks on `main`. Run them locally before pushing:
 
 | Command | Purpose |
 | --- | --- |
 | `bun run typecheck` | `tsc --noEmit` (strict) |
 | `bun run lint` | Biome check (lint + format) |
 | `bun run test` | bun test |
+| `bun run build` | Bundle to `dist/` |
+| `bun run verify` | All four gates in one shot (same command CI runs) |
 
-`bun run fmt` autofixes formatting. All three gates must pass twice consecutively before merge.
+`bun run fmt` autofixes formatting. All four gates must pass twice consecutively before merge.
 
 ## Ground rules
 
@@ -43,7 +45,7 @@ CI runs all three on every PR and they are required checks on `main`. Run them l
 
 ## PR checklist
 
-1. Gates green (typecheck, lint, test).
+1. Gates green (typecheck, lint, test, build — or `bun run verify`).
 2. New behavior has tests; bug fixes have a regression test.
 3. Snapshot diffs justified if present.
 4. README/config docs updated when user-facing surface changes.
