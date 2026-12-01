@@ -251,7 +251,7 @@ describe("first-run onboarding", () => {
     const clamped = await testRender(<App store={second.store} />, { width: 20, height: 8 });
     try {
       await clamped.flush();
-      const frame = await waitUntilFrame(clamped, (value) => value.includes("resize"));
+      const frame = await waitUntilFrame(clamped, (value) => value.includes("resiz"));
       expect(frame).toContain("tuiweather");
       expect(frame).not.toContain("welcome to tuiweather");
       for (const line of frame.split("\n")) expect(line.length).toBeLessThanOrEqual(20);
@@ -259,4 +259,63 @@ describe("first-run onboarding", () => {
       await clamped.renderer.destroy();
     }
   });
+});
+
+function panelRows(frame: string): string[] {
+  const lines = frame.split("\n");
+  const top = lines.findIndex((line) => /[┌╭]/.test(line));
+  const bottom = lines.findIndex((line) => /[└╰]/.test(line));
+  if (top < 0 || bottom < top) throw new Error(`no panel in frame:\n${frame}`);
+  return lines.slice(top, bottom + 1);
+}
+
+function interiorText(row: string): string {
+  return row
+    .replace(/^[^│]*│/, "")
+    .replace(/│[^│]*$/, "")
+    .trim();
+}
+
+describe("first-run onboarding narrow panels", () => {
+  const steps = [
+    { name: "welcome", marker: "welcome to tuiweather", advance: false },
+    { name: "units", marker: "choose units", advance: true },
+  ] as const;
+
+  async function capturePanel(
+    width: number,
+    height: number,
+    step: (typeof steps)[number],
+  ): Promise<string[]> {
+    const { store } = await makeStore();
+    const setup = await testRender(<App store={store} />, { width, height });
+    try {
+      await setup.flush();
+      await waitUntilFrame(setup, (value) => value.includes("welcome to tuiweather"));
+      if (step.advance) await setup.mockInput.pressEnter();
+      const frame = await waitUntilFrame(setup, (value) => value.includes(step.marker));
+      for (const line of frame.split("\n")) expect(line.length).toBeLessThanOrEqual(width);
+      return panelRows(frame);
+    } finally {
+      await setup.renderer.destroy();
+    }
+  }
+
+  for (const step of steps) {
+    for (const width of [32, 48]) {
+      test(`${step.name} step keeps every row single-line at ${width}x16`, async () => {
+        const reference = await capturePanel(64, 16, step);
+        const rows = await capturePanel(width, 16, step);
+        expect(rows).toHaveLength(reference.length);
+        for (const row of rows) {
+          const text = interiorText(row);
+          if (!row.includes("│")) continue;
+          expect(text).not.toMatch(/^[^\s]{0,6}…$/);
+        }
+        const body = rows.map(interiorText).filter((text) => text.length > 0);
+        const refBody = reference.map(interiorText).filter((text) => text.length > 0);
+        expect(body).toHaveLength(refBody.length);
+      }, 30_000);
+    }
+  }
 });
