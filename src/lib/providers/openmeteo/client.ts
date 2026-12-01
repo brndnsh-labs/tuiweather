@@ -102,14 +102,29 @@ function httpErrorFor(status: number, body: unknown): ProviderError {
   });
 }
 
+export function assertSameOrigin(res: Response, requestUrl: string, label: string): void {
+  if (!res.url) return;
+  let sameOrigin = false;
+  try {
+    sameOrigin = new URL(res.url).origin === new URL(requestUrl).origin;
+  } catch {
+    sameOrigin = false;
+  }
+  if (!sameOrigin) {
+    throw new ProviderError(`openmeteo ${label} redirected off-origin`, OPENMETEO_PROVIDER_ID);
+  }
+}
+
 export async function fetchForecast(
   location: GeoPoint,
   opts: ForecastOptions = {},
 ): Promise<NormalizedForecast> {
+  const requestUrl = buildForecastUrl(location, opts);
   let res: Response;
   try {
-    res = await fetch(buildForecastUrl(location, opts), {
+    res = await fetch(requestUrl, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: "error",
     });
   } catch (cause) {
     throw new ProviderError(
@@ -118,6 +133,8 @@ export async function fetchForecast(
       cause,
     );
   }
+
+  assertSameOrigin(res, requestUrl, "forecast");
 
   let body: unknown;
   try {

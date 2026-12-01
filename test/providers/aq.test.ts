@@ -68,6 +68,12 @@ describe("aqResponseSchema", () => {
   });
 });
 
+const AQ_OK = JSON.stringify({
+  utc_offset_seconds: -25200,
+  timezone: "America/Los_Angeles",
+  current: { time: "2026-08-28T15:00", interval: 3600, us_aqi: 29 },
+});
+
 describe("buildAirQualityUrl", () => {
   test("targets the air-quality endpoint with expected params", () => {
     const url = buildAirQualityUrl(PORTLAND);
@@ -143,5 +149,50 @@ describe("fetchAirQuality", () => {
     mockResponds(JSON.stringify({ bad: true }), 200);
     const error = await captureProviderError(fetchAirQuality(PORTLAND));
     expect(error.message).toContain("schema validation");
+  });
+});
+
+describe("fetchAirQuality redirect policy", () => {
+  function respondsFrom(finalUrl: string, payload: string): void {
+    globalThis.fetch = (() => {
+      const res = new Response(payload, { status: 200 });
+      Object.defineProperty(res, "url", { value: finalUrl });
+      return Promise.resolve(res);
+    }) as unknown as typeof fetch;
+  }
+
+  test('passes redirect: "error" to fetch', async () => {
+    let init: RequestInit | undefined;
+    globalThis.fetch = ((_input: unknown, options?: RequestInit) => {
+      init = options;
+      return Promise.resolve(new Response(AQ_OK, { status: 200 }));
+    }) as unknown as typeof fetch;
+    await fetchAirQuality(PORTLAND);
+    expect(init?.redirect).toBe("error");
+  });
+
+  test("surfaces a redirect rejection as ProviderError", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(new TypeError("unexpected redirect"))) as unknown as typeof fetch;
+    const error = await captureProviderError(fetchAirQuality(PORTLAND));
+    expect(error.message).toContain("before an HTTP response");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("rejects a response from a different origin", async () => {
+    respondsFrom("https://evil.example/v1/air-quality", AQ_OK);
+    const error = await captureProviderError(fetchAirQuality(PORTLAND));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("rejects a response downgraded to http", async () => {
+    respondsFrom("http://air-quality-api.open-meteo.com/v1/air-quality", AQ_OK);
+    const error = await captureProviderError(fetchAirQuality(PORTLAND));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("accepts a response whose url matches the request origin", async () => {
+    respondsFrom("https://air-quality-api.open-meteo.com/v1/air-quality?x=1", AQ_OK);
+    expect((await fetchAirQuality(PORTLAND)).usAqi).toBe(29);
   });
 });
