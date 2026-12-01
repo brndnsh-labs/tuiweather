@@ -2,7 +2,7 @@
 name: scout
 description: Find tuiweather's next work in the code itself — sweep read-only across security · performance · hygiene · context · a11y lenses, verify every finding against the real code, dedupe, and file the few worth keeping as actionable issues with the fix drafted. Finds and files; never fixes. Usage `/scout` (all lenses, tightly capped) or `/scout <lens>` (one lens, deeper).
 ---
-<!-- cycle:rendered template=skills/scout.md.tmpl hash=4190aa2d6a44 — managed by the-cycle; edit the template, not this file -->
+<!-- cycle:rendered template=skills/scout.md.tmpl hash=c9f6623a2727 — managed by the-cycle; edit the template, not this file -->
 
 # /scout — find work the code is hiding
 

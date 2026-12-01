@@ -2,7 +2,7 @@
 name: review
 description: Independently review the current uncommitted tuiweather diff (or a named branch/PR) — correctness, plus whether it does what the issue asked — adding `/security-review` when it touches an always-brake surface (user-config schema & migrations, secrets handling, release/publish plumbing, anything destructive or irreversible). Reports findings with evidence; fixing them is the caller's job. Used by /cycle, or on its own for any diff.
 ---
-<!-- cycle:rendered template=skills/review.md.tmpl hash=5b6c2c0987ce — managed by the-cycle; edit the template, not this file -->
+<!-- cycle:rendered template=skills/review.md.tmpl hash=0f05e32a5954 — managed by the-cycle; edit the template, not this file -->
 
 # /review — fresh eyes on a diff
 
