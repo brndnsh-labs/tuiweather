@@ -11,6 +11,7 @@ import {
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { refreshLoopPeriodMs } from "../../src/app/store";
 import { ProviderError, type WeatherProvider } from "../../src/lib/providers/types";
 import {
   CACHE_SCHEMA_VERSION,
@@ -185,6 +186,22 @@ describe("cachedForecast", () => {
     expect(result.forecast.current.temperatureC).toBe(11);
     expect(io.store.get(KEY)).toBe(envelopeText("2026-08-24T11:55:00.000Z", cached));
   });
+
+  test.each([1, 10])(
+    "ticks spaced by refreshLoopPeriodMs(%d) refetch on every tick through the real cache",
+    async (maxAgeMinutes) => {
+      const io = memoryIo();
+      const provider = stubProvider(async () => makeForecast());
+      const periodMs = refreshLoopPeriodMs(maxAgeMinutes);
+      expect(periodMs).toBeGreaterThan(maxAgeMinutes * 60_000);
+
+      for (let tick = 0; tick < 3; tick++) {
+        const nowUtc = new Date(Date.parse(NOW) + tick * periodMs).toISOString();
+        await cachedForecast(provider, PORTLAND, { nowUtc, maxAgeMinutes }, io);
+        expect(provider.calls()).toBe(tick + 1);
+      }
+    },
+  );
 
   test("maxAgeMinutes tightens freshness", async () => {
     const cached = makeForecast(11);

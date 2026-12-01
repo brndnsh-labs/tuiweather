@@ -43,16 +43,17 @@ const DEFAULT_REFRESH_TIMERS: RefreshTimerDeps = {
   clearInterval: (handle) => timersClearInterval(handle as NodeJS.Timeout),
 };
 
-/**
- * Cache freshness is compared inclusively at `refresh_minutes`, so a loop
- * scheduled at exactly the TTL can be served its own cache entry when a tick
- * fires a hair early. Pads the period below the TTL so every tick refetches.
- */
 export const REFRESH_LOOP_MARGIN_MS = 30_000;
-export const MIN_REFRESH_LOOP_PERIOD_MS = 60_000;
+export const MIN_REFRESH_LOOP_PERIOD_MS = 60_000 + REFRESH_LOOP_MARGIN_MS;
 
+/**
+ * Cache freshness is compared inclusively at `refresh_minutes`
+ * (`age <= TTL` is a hit), so a loop scheduled at or below the TTL gets served
+ * its own cache entry on alternating ticks. The period therefore sits strictly
+ * above the TTL, by `REFRESH_LOOP_MARGIN_MS`, so every tick refetches.
+ */
 export function refreshLoopPeriodMs(refreshMinutes: number): number {
-  return Math.max(MIN_REFRESH_LOOP_PERIOD_MS, refreshMinutes * 60_000 - REFRESH_LOOP_MARGIN_MS);
+  return Math.max(MIN_REFRESH_LOOP_PERIOD_MS, refreshMinutes * 60_000 + REFRESH_LOOP_MARGIN_MS);
 }
 
 export interface ForecastEntry {

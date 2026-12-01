@@ -20,6 +20,7 @@ import {
   type Units,
 } from "../../lib/weather/format";
 import type { Condition, HourlyPoint } from "../../lib/weather/types";
+import { ensureContrast, FOREGROUND_CONTRAST_FLOOR } from "../../theme/palette";
 import { usePalette } from "../../theme/tokens";
 
 export { PROB_SUMMARY_PCT, TRACE_MM };
@@ -405,8 +406,16 @@ export interface ChartSegment {
   fg: string;
 }
 
-export function tempColumnColors(temps: readonly number[], cold: string, warm: string): string[] {
-  return temps.map((t) => lerpHex(cold, warm, tempWarmthT(t)));
+export function tempColumnColors(
+  temps: readonly number[],
+  cold: string,
+  warm: string,
+  background?: string,
+): string[] {
+  return temps.map((t) => {
+    const color = lerpHex(cold, warm, tempWarmthT(t));
+    return background ? ensureContrast(color, background, FOREGROUND_CONTRAST_FLOOR) : color;
+  });
 }
 
 /**
@@ -489,12 +498,18 @@ export const HourlyStrip = memo(function HourlyStrip({
         )}`
       : `next ${window.length}h`);
 
+  const colColors = tempColumnColors(
+    seriesTemps,
+    palette.tempCold,
+    palette.tempWarm,
+    palette.surface,
+  );
   const chartRows = drawnRows.map((row, r) => {
     const cells = chartSegmentsForRow(
       row,
       fitted.filter((n) => n.row === r),
       isNightCol,
-      tempColumnColors(seriesTemps, palette.tempCold, palette.tempWarm),
+      colColors,
       palette.fgDim,
     ).map((seg, key) => ({ ...seg, key }));
     return {
