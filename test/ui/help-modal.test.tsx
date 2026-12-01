@@ -5,10 +5,15 @@ import { join } from "node:path";
 import { testRender } from "@opentui/react/test-utils";
 import { App } from "../../src/app/App";
 import { createStoreInstance, type ForecastFetcher, type WeatherStore } from "../../src/app/store";
+import { normalizeForecast } from "../../src/lib/providers/openmeteo/normalize";
+import { forecastResponseSchema } from "../../src/lib/providers/openmeteo/schemas";
 import type { CurrentObs, NormalizedForecast } from "../../src/lib/weather/types";
+import portlandFixture from "../fixtures/openmeteo/portland.json";
 import { stubNullAirQualityFetcher } from "../helpers";
 
 const NOW = "2026-08-24T19:00:00.000Z";
+const INSPECT_NOW = "2026-09-02T12:45:00.000Z";
+const INSPECT_NOW_MS = Date.parse(INSPECT_NOW);
 
 const CONFIG_TOML = `schema_version = 1
 units = "imperial"
@@ -190,5 +195,56 @@ describe("help modal", () => {
       await setup.renderer.destroy();
     }
     countingStore.getState().dispose();
+  });
+
+  test("? toggles help closed again", async () => {
+    const store = await makeStore();
+    const setup = await testRender(<App store={store} />, { width: 100, height: 24 });
+    try {
+      await setup.flush();
+      await waitUntilFrame(setup, (f) => f.includes("Portland"));
+
+      await setup.mockInput.pressKeys(["?"]);
+      await waitUntilFrame(setup, (f) => f.includes("esc close"));
+
+      await setup.mockInput.pressKeys(["?"]);
+      await sleep(30);
+      const closed = await waitUntilFrame(setup, (f) => !f.includes("esc close"));
+      expect(closed).not.toContain("toggle help");
+    } finally {
+      await setup.renderer.destroy();
+    }
+  });
+
+  test("escape closes help first and keeps hidden hourly inspect active", async () => {
+    const forecast = normalizeForecast(forecastResponseSchema.parse(portlandFixture));
+    const configPath = await makeConfigFile();
+    const store = createStoreInstance({
+      configPath,
+      fetchForecast: () => Promise.resolve({ forecast, stale: false }),
+      fetchAirQuality: stubNullAirQualityFetcher,
+    });
+    const setup = await testRender(
+      <App store={store} nowMs={INSPECT_NOW_MS} nowUtc={INSPECT_NOW} />,
+      { width: 120, height: 40 },
+    );
+    try {
+      await setup.flush();
+      await waitUntilFrame(setup, (f) => f.includes("Portland") && f.includes("next"));
+
+      await setup.mockInput.pressKeys(["i"]);
+      await waitUntilFrame(setup, () => store.getState().hourlyInspectTimeUtc !== null);
+
+      await setup.mockInput.pressKeys(["?"]);
+      await waitUntilFrame(setup, (f) => f.includes("esc close"));
+
+      await setup.mockInput.pressEscape();
+      await sleep(30);
+      await waitUntilFrame(setup, (f) => !f.includes("esc close"));
+      expect(store.getState().hourlyInspectTimeUtc).not.toBeNull();
+    } finally {
+      await setup.renderer.destroy();
+    }
+    store.getState().dispose();
   });
 });
