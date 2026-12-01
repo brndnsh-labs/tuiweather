@@ -241,10 +241,10 @@ describe("runWatch", () => {
     expect(emptyWrites[0]).toBe(`${dryLine}\n`);
   });
 
-  test("poll interval derived with the refresh margin stays under the cache TTL and every poll fetches", async () => {
+  test("poll interval derived with the refresh margin stays above the cache TTL and every poll fetches", async () => {
     const maxAgeMinutes = 10;
     const intervalMs = refreshLoopPeriodMs(maxAgeMinutes);
-    expect(intervalMs).toBeLessThan(maxAgeMinutes * MIN_MS);
+    expect(intervalMs).toBeGreaterThan(maxAgeMinutes * MIN_MS);
 
     let fetches = 0;
     const dryForecast = makeForecast({ minutely15: [bucket(-15, 0), bucket(0, 0)] });

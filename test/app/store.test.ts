@@ -9,6 +9,7 @@ import {
   type ForecastFetcher,
   isActionErrorActive,
   MIN_REFRESH_LOOP_PERIOD_MS,
+  REFRESH_LOOP_MARGIN_MS,
   type RefreshTimerDeps,
   refreshLoopPeriodMs,
   withRepairedDefault,
@@ -934,16 +935,16 @@ describe("store auto-refresh", () => {
     store.getState().dispose();
   });
 
-  test("loop period sits strictly below the cache TTL so a tick can never alias onto the boundary", async () => {
+  test("loop period sits strictly above the cache TTL so every tick misses the inclusive boundary", async () => {
     const timers = makeFakeTimers();
     const store = await timedStore(makeFetcher(), timers);
 
     await store.getState().init();
 
-    expect(timers.periods()).toEqual([TTL_MS - 30_000]);
+    expect(timers.periods()).toEqual([TTL_MS + REFRESH_LOOP_MARGIN_MS]);
     const [period] = timers.periods();
     expect(period).toBeDefined();
-    expect(period).toBeLessThan(TTL_MS);
+    expect(period).toBeGreaterThan(TTL_MS);
 
     store.getState().dispose();
   });
@@ -1280,13 +1281,20 @@ longitude = -0.1276
 });
 
 describe("refreshLoopPeriodMs", () => {
-  test("pads 30s below the configured TTL", () => {
-    expect(refreshLoopPeriodMs(10)).toBe(10 * 60_000 - 30_000);
-    expect(refreshLoopPeriodMs(120)).toBe(120 * 60_000 - 30_000);
+  test("pads 30s above the configured TTL", () => {
+    expect(refreshLoopPeriodMs(10)).toBe(10 * 60_000 + REFRESH_LOOP_MARGIN_MS);
+    expect(refreshLoopPeriodMs(120)).toBe(120 * 60_000 + REFRESH_LOOP_MARGIN_MS);
   });
 
-  test("clamps to the 60s floor at the minimum sane config", () => {
-    expect(refreshLoopPeriodMs(1)).toBe(MIN_REFRESH_LOOP_PERIOD_MS);
+  test("sits strictly above the inclusive cache TTL for every sane config, including 1 minute", () => {
+    for (const minutes of [1, 2, 5, 10, 60, 120]) {
+      expect(refreshLoopPeriodMs(minutes)).toBeGreaterThan(minutes * 60_000);
+    }
+    expect(refreshLoopPeriodMs(1)).toBe(60_000 + REFRESH_LOOP_MARGIN_MS);
+  });
+
+  test("never drops below the floor plus margin", () => {
+    expect(refreshLoopPeriodMs(0)).toBe(MIN_REFRESH_LOOP_PERIOD_MS + REFRESH_LOOP_MARGIN_MS);
   });
 });
 
