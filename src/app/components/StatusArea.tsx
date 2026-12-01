@@ -5,7 +5,8 @@ import { usePalette } from "../../theme/tokens";
 const SPINNER_FRAMES = ["|", "/", "-", "\\"] as const;
 const SPINNER_INTERVAL_MS = 120;
 
-function Spinner({ reducedMotion }: { reducedMotion?: boolean }) {
+export function Spinner({ reducedMotion }: { reducedMotion?: boolean }) {
+  const palette = usePalette();
   const [frame, setFrame] = useState(0);
 
   useEffect(() => {
@@ -16,9 +17,9 @@ function Spinner({ reducedMotion }: { reducedMotion?: boolean }) {
     return () => clearInterval(timer);
   }, [reducedMotion]);
 
-  if (reducedMotion) return <text>|</text>;
+  if (reducedMotion) return <text fg={palette.accent}>|</text>;
 
-  return <text>{SPINNER_FRAMES[frame] ?? "|"}</text>;
+  return <text fg={palette.accent}>{SPINNER_FRAMES[frame] ?? "|"}</text>;
 }
 
 interface StatusAreaProps {
@@ -40,6 +41,11 @@ export function deleteArmLine(label: string, width: number | undefined): string 
 export function actionErrorLine(error: string, width: number | undefined): string {
   const budget = width === undefined ? displayWidth(error) : Math.max(0, width - 1);
   return truncateCells(error, budget);
+}
+
+export function errorBoxLine(text: string, width: number | undefined): string {
+  const budget = width === undefined ? displayWidth(text) : Math.max(1, width - 3);
+  return truncateCells(text, budget);
 }
 
 export function StatusArea({
@@ -81,8 +87,8 @@ export function StatusArea({
   if (error !== undefined) {
     return (
       <box border borderColor={palette.danger} flexDirection="column" gap={0} title="error">
-        <text fg={palette.danger}>{error}</text>
-        <text fg={palette.fgDim}>press r to retry</text>
+        <text fg={palette.danger}>{errorBoxLine(error, width)}</text>
+        <text fg={palette.fgDim}>{errorBoxLine("press r to retry", width)}</text>
       </box>
     );
   }
