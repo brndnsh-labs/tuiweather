@@ -14,7 +14,7 @@ import {
   dailyContentRows,
   dailySectionLabel,
 } from "../features/daily/DailyList";
-import { DayDetailOverlay, localDateAtOffset } from "../features/daydetail/DayDetailOverlay";
+import { DayDetailOverlay } from "../features/daydetail/DayDetailOverlay";
 import {
   HourlyStrip,
   MIN_WIDE_AREA_SERIES_WIDTH,
@@ -31,7 +31,12 @@ import { FirstRun } from "../features/onboarding/FirstRun";
 import { SearchOverlay } from "../features/search/SearchOverlay";
 import type { DisplayPrefs, TuiConfig } from "../lib/config/schema";
 import { resolveDisplayPrefs } from "../lib/config/schema";
-import { deriveComfortWindows, deriveNowcast } from "../lib/weather/derive";
+import {
+  deriveComfortWindows,
+  deriveNowcast,
+  localDateAtOffset,
+  todayDailyPoint,
+} from "../lib/weather/derive";
 import { displayWidth, truncateCells } from "../lib/weather/format";
 import type { AirQuality, NormalizedForecast } from "../lib/weather/types";
 import { FALLBACK_APPEARANCE, type TerminalAppearance } from "../theme/detect";
@@ -142,7 +147,7 @@ export function estimateMainContentRows(input: MainOverflowInput): number | null
   if (tier === "xs") return null;
 
   let overviewRows = heroRowsFor(tier, panels);
-  const today = forecast.daily[0];
+  const today = todayDailyPoint(forecast, nowUtc);
   const sunriseMs = today?.sunriseUtc != null ? Date.parse(today.sunriseUtc) : NaN;
   const sunsetMs = today?.sunsetUtc != null ? Date.parse(today.sunsetUtc) : NaN;
   if (
@@ -242,7 +247,7 @@ const MainContent = memo(function MainContent({
     tier === "md" || tier === "lg"
       ? deriveComfortWindows(forecast, nowUtc)
       : { goOut: null, headsUp: null };
-  const today = forecast.daily[0];
+  const today = todayDailyPoint(forecast, nowUtc);
   const showDaylight =
     panels.details === true && today?.sunriseUtc != null && today?.sunsetUtc != null;
 
@@ -289,7 +294,7 @@ const MainContent = memo(function MainContent({
               {showDetails ? (
                 <DetailsGrid
                   obs={forecast.current}
-                  today={forecast.daily[0]}
+                  today={today}
                   utcOffsetSeconds={forecast.utcOffsetSeconds}
                   prefs={prefs}
                   colWidth={detailColWidth}

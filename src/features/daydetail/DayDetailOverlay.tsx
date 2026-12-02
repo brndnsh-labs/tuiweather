@@ -39,11 +39,7 @@ export function localDayBounds(dateLocal: string, utcOffsetSeconds: number): Loc
   return { startMs, endMs: startMs + DAY_MS };
 }
 
-export function localDateAtOffset(isoUtc: string, utcOffsetSeconds: number): string | null {
-  const shiftedMs = Date.parse(isoUtc) + utcOffsetSeconds * 1000;
-  if (!Number.isFinite(shiftedMs)) return null;
-  return new Date(shiftedMs).toISOString().slice(0, 10);
-}
+export { localDateAtOffset } from "../../lib/weather/derive";
 
 export function sliceHourlyForLocalDay(
   points: HourlyPoint[],

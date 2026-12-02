@@ -102,22 +102,63 @@ function httpErrorFor(status: number, body: unknown): ProviderError {
   });
 }
 
-export async function fetchForecast(
-  location: GeoPoint,
-  opts: ForecastOptions = {},
-): Promise<NormalizedForecast> {
+function isRedirectRejection(cause: unknown): boolean {
+  if (!(cause instanceof Error)) return false;
+  if (cause.message.toLowerCase().includes("redirect")) return true;
+  const inner = (cause as Error & { cause?: unknown }).cause;
+  if (inner instanceof Error) return inner.message.toLowerCase().includes("redirect");
+  if (typeof inner === "string") return inner.toLowerCase().includes("redirect");
+  return false;
+}
+
+export function assertSameOrigin(res: Response, requestUrl: string, label: string): void {
+  if (!res.url) return;
+  let sameOrigin = false;
+  try {
+    sameOrigin = new URL(res.url).origin === new URL(requestUrl).origin;
+  } catch {
+    sameOrigin = false;
+  }
+  if (!sameOrigin) {
+    throw new ProviderError(`openmeteo ${label} redirected off-origin`, OPENMETEO_PROVIDER_ID);
+  }
+}
+
+export async function fetchOpenMeteo(
+  requestUrl: string,
+  label: string,
+  timeoutMs = TIMEOUT_MS,
+): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(buildForecastUrl(location, opts), {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    res = await fetch(requestUrl, {
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
     });
   } catch (cause) {
+    if (isRedirectRejection(cause)) {
+      throw new ProviderError(
+        `openmeteo ${label} redirected off-origin`,
+        OPENMETEO_PROVIDER_ID,
+        cause,
+      );
+    }
     throw new ProviderError(
-      `openmeteo forecast request failed before an HTTP response${causeSuffix(cause)}`,
+      `openmeteo ${label} request failed before an HTTP response${causeSuffix(cause)}`,
       OPENMETEO_PROVIDER_ID,
       cause,
     );
   }
+  assertSameOrigin(res, requestUrl, label);
+  return res;
+}
+
+export async function fetchForecast(
+  location: GeoPoint,
+  opts: ForecastOptions = {},
+): Promise<NormalizedForecast> {
+  const requestUrl = buildForecastUrl(location, opts);
+  const res = await fetchOpenMeteo(requestUrl, "forecast");
 
   let body: unknown;
   try {
