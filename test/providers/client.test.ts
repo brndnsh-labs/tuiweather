@@ -262,3 +262,87 @@ function syntheticBody() {
     },
   });
 }
+
+describe("fetchForecast redirect policy", () => {
+  function respondsFrom(finalUrl: string, payload: string): void {
+    globalThis.fetch = (() => {
+      const res = new Response(payload, { status: 200 });
+      Object.defineProperty(res, "url", { value: finalUrl });
+      return Promise.resolve(res);
+    }) as unknown as typeof fetch;
+  }
+
+  test('passes redirect: "error" to fetch', async () => {
+    let init: RequestInit | undefined;
+    globalThis.fetch = ((_input: unknown, options?: RequestInit) => {
+      init = options;
+      return Promise.resolve(new Response(JSON.stringify(syntheticBody()), { status: 200 }));
+    }) as unknown as typeof fetch;
+    await fetchForecast(PORTLAND);
+    expect(init?.redirect).toBe("error");
+  });
+
+  test("surfaces a Bun redirect rejection as redirected off-origin without leaking the URL", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError(
+          'UnexpectedRedirect fetching "https://api.open-meteo.com/v1/forecast?latitude=45.52&longitude=-122.67"',
+        ),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(fetchForecast(PORTLAND));
+    expect(error.message).toBe("openmeteo forecast redirected off-origin");
+    expect(error.message).not.toContain("http");
+    expect(error.message).not.toContain("?");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("surfaces a nested Node redirect cause as redirected off-origin", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError("fetch failed", { cause: new Error("unexpected redirect") }),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(fetchForecast(PORTLAND));
+    expect(error.message).toBe("openmeteo forecast redirected off-origin");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("rejects a response from a different origin", async () => {
+    respondsFrom("https://evil.example/v1/forecast", JSON.stringify(syntheticBody()));
+    const error = await captureProviderError(fetchForecast(PORTLAND));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("rejects a response downgraded to http", async () => {
+    respondsFrom("http://api.open-meteo.com/v1/forecast", JSON.stringify(syntheticBody()));
+    const error = await captureProviderError(fetchForecast(PORTLAND));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("accepts a response whose url matches the request origin", async () => {
+    respondsFrom(
+      "https://api.open-meteo.com/v1/forecast?latitude=1",
+      JSON.stringify(syntheticBody()),
+    );
+    expect((await fetchForecast(PORTLAND)).providerId).toBe("openmeteo");
+  });
+});
+
+describe("fetchForecast redirect policy with endpoint override", () => {
+  const KEY = "TUIWEATHER_OPENMETEO_FORECAST_URL";
+  const saved = process.env[KEY];
+
+  afterEach(() => {
+    if (saved === undefined) delete process.env[KEY];
+    else process.env[KEY] = saved;
+  });
+
+  test("allows a matching loopback http origin", async () => {
+    process.env[KEY] = "http://127.0.0.1:4321/v1/forecast";
+    globalThis.fetch = (() => {
+      const res = new Response(JSON.stringify(syntheticBody()), { status: 200 });
+      Object.defineProperty(res, "url", { value: "http://127.0.0.1:4321/v1/forecast?x=1" });
+      return Promise.resolve(res);
+    }) as unknown as typeof fetch;
+    expect((await fetchForecast(PORTLAND)).providerId).toBe("openmeteo");
+  });
+});

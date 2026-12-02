@@ -89,14 +89,74 @@ describe("keymap help modal", () => {
     expect(api.calls.quit ?? 0).toBe(0);
   });
 
-  test("with helpOpen=true, escape with focus set clears focus not help", () => {
+  test("with helpOpen=true, escape with focus set closes help not focus", () => {
     const api = makeApi({
       helpOpen: () => true,
       focusedSlug: () => "portland",
     });
     handleKey("escape", api);
-    expect(api.calls.setFocused).toBe(1);
-    expect(api.calls.toggleHelp ?? 0).toBe(0);
+    expect(api.calls.toggleHelp).toBe(1);
+    expect(api.calls.setFocused ?? 0).toBe(0);
+  });
+
+  test("with helpOpen=true, escape with hourly inspect open closes help not inspect", () => {
+    const api = makeApi({
+      helpOpen: () => true,
+      hourlyInspectOpen: () => true,
+    });
+    handleKey("escape", api);
+    expect(api.calls.toggleHelp).toBe(1);
+    expect(api.calls.exitHourlyInspect ?? 0).toBe(0);
+  });
+
+  test("with helpOpen=true, escape still defers to day detail, search, and locations modals", () => {
+    const dayDetailApi = makeApi({ helpOpen: () => true, dayDetailOpen: () => true });
+    handleKey("escape", dayDetailApi);
+    expect(dayDetailApi.calls.closeDayDetail).toBe(1);
+    expect(dayDetailApi.calls.toggleHelp ?? 0).toBe(0);
+
+    for (const overrides of [
+      { helpOpen: () => true, searchOpen: () => true },
+      { helpOpen: () => true, locationsOpen: () => true },
+    ] as const) {
+      const api = makeApi(overrides);
+      handleKey("escape", api);
+      expect(api.calls.toggleHelp ?? 0).toBe(0);
+    }
+  });
+
+  test("with helpOpen=true, ? calls toggleHelp", () => {
+    const api = makeApi({ helpOpen: () => true });
+    handleKey("?", api);
+    expect(api.calls.toggleHelp).toBe(1);
+  });
+
+  test("with helpOpen=false, ? opens help unless another modal is open", () => {
+    const openApi = makeApi({ helpOpen: () => false });
+    handleKey("?", openApi);
+    expect(openApi.calls.toggleHelp).toBe(1);
+
+    for (const overrides of [
+      { helpOpen: () => false, searchOpen: () => true },
+      { helpOpen: () => false, locationsOpen: () => true },
+      { helpOpen: () => false, dayDetailOpen: () => true },
+    ] as const) {
+      const api = makeApi(overrides);
+      handleKey("?", api);
+      expect(api.calls.toggleHelp ?? 0).toBe(0);
+    }
+  });
+
+  test("? does not toggle help while search, locations, or day detail is open", () => {
+    for (const overrides of [
+      { helpOpen: () => true, searchOpen: () => true },
+      { helpOpen: () => true, locationsOpen: () => true },
+      { helpOpen: () => true, dayDetailOpen: () => true },
+    ] as const) {
+      const api = makeApi(overrides);
+      handleKey("?", api);
+      expect(api.calls.toggleHelp ?? 0).toBe(0);
+    }
   });
 
   test("help modal blocks q, u, /, numbers", () => {

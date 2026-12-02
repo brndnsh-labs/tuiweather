@@ -241,3 +241,64 @@ describe("searchLocations name sanitization", () => {
     expect(results).toEqual(BODY.results);
   });
 });
+
+describe("searchLocations redirect policy", () => {
+  function respondsFrom(finalUrl: string, payload: string): void {
+    globalThis.fetch = (() => {
+      const res = new Response(payload, { status: 200 });
+      Object.defineProperty(res, "url", { value: finalUrl });
+      return Promise.resolve(res);
+    }) as unknown as typeof fetch;
+  }
+
+  test('passes redirect: "error" to fetch', async () => {
+    let init: RequestInit | undefined;
+    globalThis.fetch = ((_input: unknown, options?: RequestInit) => {
+      init = options;
+      return Promise.resolve(new Response(JSON.stringify(BODY), { status: 200 }));
+    }) as unknown as typeof fetch;
+    await searchLocations("boston");
+    expect(init?.redirect).toBe("error");
+  });
+
+  test("surfaces a Bun redirect rejection as redirected off-origin without leaking the URL", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError(
+          'UnexpectedRedirect fetching "https://geocoding-api.open-meteo.com/v1/search?name=boston"',
+        ),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(searchLocations("boston"));
+    expect(error.message).toBe("openmeteo geocoding redirected off-origin");
+    expect(error.message).not.toContain("http");
+    expect(error.message).not.toContain("?");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("surfaces a nested Node redirect cause as redirected off-origin", async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(
+        new TypeError("fetch failed", { cause: new Error("unexpected redirect") }),
+      )) as unknown as typeof fetch;
+    const error = await captureProviderError(searchLocations("boston"));
+    expect(error.message).toBe("openmeteo geocoding redirected off-origin");
+    expect(error.cause).toBeInstanceOf(TypeError);
+  });
+
+  test("rejects a response from a different origin", async () => {
+    respondsFrom("https://evil.example/v1/search", JSON.stringify(BODY));
+    const error = await captureProviderError(searchLocations("boston"));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("rejects a response downgraded to http", async () => {
+    respondsFrom("http://geocoding-api.open-meteo.com/v1/search", JSON.stringify(BODY));
+    const error = await captureProviderError(searchLocations("boston"));
+    expect(error.message).toContain("redirected off-origin");
+  });
+
+  test("accepts a response whose url matches the request origin", async () => {
+    respondsFrom("https://geocoding-api.open-meteo.com/v1/search?x=1", JSON.stringify(BODY));
+    expect(await searchLocations("boston")).toEqual(BODY.results);
+  });
+});
