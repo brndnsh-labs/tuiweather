@@ -12,7 +12,7 @@ Keyboard-driven terminal weather app: Dark Sky-style rain nowcasting, hourly and
 - **Units** — metric/imperial toggle persisted across runs
 - **Themes** — day/night accent palettes follow the forecast location's sunrise/sunset; text ink adapts to your terminal's background
 - **Air quality** — US AQI with category label in the details grid, from the Open-Meteo Air Quality API
-- **Status rail** — on wide terminals (96+ columns) the sidebar carries the location list plus a live nowcast card and a bottom-anchored today summary (range, rain, sunrise/sunset, UV and AQI)
+- **Status rail** — on wide terminals (96+ columns) the sidebar carries the location list; at 110+ columns it adds a live nowcast card and a bottom-anchored today summary (range, rain, UV, and AQI — without duplicating `DaylightBar`'s sunrise/sunset)
 - **Responsive layout** — four breakpoint tiers down to 32 columns; clamps gracefully below that
 - **One-line mode** — a single status line for tmux bars and prompts
 
@@ -71,9 +71,11 @@ Use `tuiweather --help` for command-line options and `tuiweather --version` to p
 | --- | --- |
 | `r` | Refresh current location (bypasses cache) |
 | `[` / `]` | Previous / next location |
-| `←` / `→` | Select a day in the daily list |
+| `←` / `→` | Step through hours while inspecting (`i`); otherwise select a day in the daily list |
+| `i` | Toggle hourly inspect cursor on the hourly strip (`sm`/`md`/`lg`) |
 | `v` | Inspect the selected day (defaults to today) |
 | `,` / `.` | Page the daily list backward / forward through the fetched range |
+| `m` | Expand / collapse the 15-minute nowcast timeline on the `sm`/`md` banner (Open-Meteo) |
 | `l` | Open the locations overlay: switch, set default, delete, reorder |
 | `1`–`9` | Jump to location N by sidebar order (1-based; no-op out of range) |
 | `u` | Toggle metric / imperial units |
@@ -86,7 +88,7 @@ Use `tuiweather --help` for command-line options and `tuiweather --version` to p
 | `↑` / `↓` | Scroll the main panel when content overflows |
 | `?` | Toggle help overlay |
 | `o` | Re-run setup (from help overlay) |
-| `esc` | Close day detail first; otherwise clear sidebar focus or close the help overlay |
+| `esc` | Close day detail or help overlay first, then exit hourly inspect or clear sidebar focus |
 | `q` | Quit |
 
 While the search overlay is open it owns the keyboard: type to search, up/down to move the cursor, enter to add the highlighted result, esc to cancel. Number, focus, and reorder keys are ignored while the search input is focused (same as `d`/`r`).
@@ -195,8 +197,8 @@ longitude = -122.6765
 | `units.wind` | `metric` / `imperial` | legacy `units`, else `imperial` | Display unit for wind speed and visibility |
 | `units.precip` | `metric` / `imperial` | legacy `units`, else `imperial` | Display unit for precipitation amounts |
 | `units.pressure` | `metric` / `imperial` | legacy `units`, else `imperial` | Display unit for pressure; `metric` → hPa (rounded), `imperial` → inHg to 2 decimals; falls back to `imperial` when unset |
-| `panels.nowcast` | boolean | `true` | Show/hide the nowcast banner, and the status rail's `now` card at the lg tier |
-| `panels.details` | boolean | `true` | Show/hide the details grid, and the status rail's `today` card at the lg tier (it repeats the grid's sunrise/sunset and UV) |
+| `panels.nowcast` | boolean | `true` | Show/hide the nowcast banner, and the status rail's `now` card on wide rails (`110+` cols) |
+| `panels.details` | boolean | `true` | Show/hide the details grid, `DaylightBar`, and the status rail's `today` card on wide rails (`110+` cols) |
 | `panels.hourly` | boolean | `true` | Show/hide the hourly strip |
 | `panels.daily` | boolean | `true` | Show/hide the daily list |
 

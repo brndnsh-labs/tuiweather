@@ -2,7 +2,7 @@
 name: scout
 description: Find tuiweather's next work in the code itself — sweep read-only across security · performance · hygiene · context · a11y lenses, verify every finding against the real code, dedupe, and file the few worth keeping as actionable issues with the fix drafted. Finds and files; never fixes. Usage `/scout` (all lenses, tightly capped) or `/scout <lens>` (one lens, deeper).
 ---
-<!-- cycle:rendered template=skills/scout.md.tmpl hash=4190aa2d6a44 — managed by the-cycle; edit the template, not this file -->
+<!-- cycle:rendered template=skills/scout.md.tmpl hash=c9f6623a2727 — managed by the-cycle; edit the template, not this file -->
 
 # /scout — find work the code is hiding
 
@@ -44,7 +44,7 @@ What each lens looks for *here*, with the real smells.
 - `°F` arithmetic in `features/` — display-only math belongs behind format.ts.
 
 ## Terminal alignment
-- Emoji presentation or variation-selector glyphs (U+FE0F) — breaks single-cell alignment.
+- Condition icons using bare default-emoji glyphs (`⛅`/`☔` without `U+FE0F`) or measured with `.length` instead of `base + U+FE0F` occupying `CONDITION_ICON_CELLS` (2) columns via `displayWidth`/`truncateCells`, and non-icon glyphs (`☂ ❄ ▁▂▃▄▅▆▇█ ↑↗→ °`) carrying variation selectors instead of staying single-cell.
 - Single-line strings exactly at container width: last glyph wraps onto a new row and shifts everything below (`seriesWidthFor` exists for this).
 - Char grids built per slot (`cells[i] = "10a"` emits three chars for one slot) instead of writing `label[k]` into individual slots.
 - `°` routed through custom-font rendering — font-rendered text has no degree glyph. Plain `text` handles it.

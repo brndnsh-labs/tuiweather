@@ -14,11 +14,11 @@ You can expect an initial response within 7 days. We will keep you informed of p
 
 ## Scope
 
-- **In scope:** the TUI and CLI (`src/`), config parsing/loading, the Open-Meteo client, cache handling, and anything executed from the bundled binaries.
-- **Out of scope:** the Open-Meteo service itself — report upstream concerns via [open-meteo.com](https://open-meteo.com).
+- **In scope:** the TUI and CLI (`src/`), config parsing/loading, the Open-Meteo and NWS (`api.weather.gov`) provider clients, cache handling, and anything executed from the bundled binaries.
+- **Out of scope:** the upstream Open-Meteo ([open-meteo.com](https://open-meteo.com)) and NWS ([api.weather.gov](https://api.weather.gov)) services themselves — report upstream concerns directly to them.
 
 ## Design notes
 
-- tuiweather stores no API keys today; Open-Meteo's free endpoints need none. If key-bearing providers are added, keys will resolve env var first, then config file, and will never be logged or embedded in error messages.
+- tuiweather stores no API keys today; neither Open-Meteo's free endpoints nor NWS (`api.weather.gov`, identified by User-Agent) requires one. If key-bearing providers are added, keys will resolve env var first, then config file, and will never be logged or embedded in error messages.
 - Config writes are atomic (temp file plus rename) to avoid torn state.
 - The one-line mode writes only to stdout and reads only local cached/config data plus the configured provider endpoint.
