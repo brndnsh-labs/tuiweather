@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import packageJson from "../package.json";
 
 interface PackMetadata {
@@ -63,6 +63,7 @@ test("the packed artifact contains only the supported product surface and can ex
       `tuiweather ${packageJson.version}`,
     );
 
+    const transpiler = new Bun.Transpiler({ loader: "js" });
     const eagerQueue = ["dist/index.js"];
     const eagerChunks = new Set<string>();
     while (eagerQueue.length > 0) {
@@ -70,14 +71,16 @@ test("the packed artifact contains only the supported product surface and can ex
       if (!rel || eagerChunks.has(rel)) continue;
       eagerChunks.add(rel);
       const code = readFileSync(join(packageRoot, rel), "utf8");
-      for (const match of code.matchAll(
-        /(?:^|[;\s}])(?:import|export)\s+(?:[^"']*?\s+from\s*)?["'](\.\/[^"']+\.js)["']/g,
-      )) {
-        const target = match[1]?.slice(2);
-        if (target) eagerQueue.push(`dist/${target}`);
+      for (const imp of transpiler.scanImports(code)) {
+        if (imp.kind === "import-statement" && imp.path.startsWith("./")) {
+          eagerQueue.push(posix.join(posix.dirname(rel), imp.path));
+        }
       }
     }
-    expect(eagerChunks.size).toBeGreaterThanOrEqual(1);
+    const distJsFiles = files.filter((path) => path.startsWith("dist/") && path.endsWith(".js"));
+    expect(distJsFiles.length).toBeGreaterThan(1);
+    expect(eagerChunks.size).toBeGreaterThan(1);
+    expect(eagerChunks.size).toBeLessThan(distJsFiles.length);
     for (const chunk of eagerChunks) {
       const code = readFileSync(join(packageRoot, chunk), "utf8");
       expect(code).not.toContain("react-reconciler");
@@ -88,8 +91,6 @@ test("the packed artifact contains only the supported product surface and can ex
       expect(code).not.toContain("react-devtools-core");
     }
 
-    const distJsFiles = files.filter((path) => path.startsWith("dist/") && path.endsWith(".js"));
-    expect(distJsFiles.length).toBeGreaterThan(1);
     for (const distFile of distJsFiles) {
       const content = readFileSync(join(packageRoot, distFile), "utf8");
       // @opentui/react inlines its package.json metadata (peerDependencies/devDependencies);
