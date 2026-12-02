@@ -43,8 +43,10 @@ export function parseGeocodingResponse(body: unknown, status = 200): GeocodingRe
   for (const r of results) {
     r.name = sanitizeText(r.name, NAME_MAX_CELLS);
     if (r.country !== undefined) r.country = sanitizeText(r.country, NAME_MAX_CELLS);
+    if (r.country_code !== undefined) r.country_code = sanitizeText(r.country_code, NAME_MAX_CELLS);
     if (r.admin1 !== undefined) r.admin1 = sanitizeText(r.admin1, NAME_MAX_CELLS);
     if (r.admin2 !== undefined) r.admin2 = sanitizeText(r.admin2, NAME_MAX_CELLS);
+    if (r.timezone !== undefined) r.timezone = sanitizeText(r.timezone, NAME_MAX_CELLS);
   }
   return results;
 }

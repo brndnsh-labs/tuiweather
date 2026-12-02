@@ -5,6 +5,7 @@ import {
   PROVIDER_RESPONSE_MAX_BYTES,
   readJsonCapped,
   sanitizeText,
+  stripControlChars,
 } from "../../src/lib/providers/http";
 import { nwsProblemReason } from "../../src/lib/providers/nws/client";
 import { nwsProblemSchema } from "../../src/lib/providers/nws/schemas";
@@ -382,5 +383,15 @@ describe("errorReason and httpError unified path", () => {
   test("sanitizeText helper strips controls and caps", () => {
     expect(sanitizeText("\u001bhello\u0007", 10)).toBe("hello");
     expect(sanitizeText("x".repeat(500), 200).length).toBe(200);
+  });
+
+  test("stripControlChars and sanitizeText strip C1 controls while keeping printable non-ASCII", () => {
+    const c1 = "\u0080\u0090\u009b\u009c\u009d\u009f";
+    expect(stripControlChars(`Reykjavík${c1} · São Paulo\u007f\u001b[31m`)).toBe(
+      "Reykjavík · São Paulo[31m",
+    );
+    expect(sanitizeText(`Reykjavík${c1} · São Paulo\u007f`, 64)).toBe("Reykjavík · São Paulo");
+    expect(sanitizeText(`${c1}São Paulo`, 4)).toBe("São ");
+    expect(stripControlChars("x".repeat(500)).length).toBe(500);
   });
 });

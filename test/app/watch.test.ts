@@ -241,6 +241,60 @@ describe("runWatch", () => {
     expect(emptyWrites[0]).toBe(`${dryLine}\n`);
   });
 
+  test("strips C0 and C1 control characters from label while keeping dry→wet bell", async () => {
+    const dryForecast = makeForecast({ minutely15: [bucket(-15, 0), bucket(0, 0)] });
+    const startingForecast = makeForecast({
+      minutely15: [bucket(-15, 0), bucket(0, 0), bucket(15, 0.5)],
+    });
+    const forecasts = [dryForecast, startingForecast];
+    let idx = 0;
+    const writes: string[] = [];
+    await runWatch({
+      fetch: async () => ({ forecast: forecasts[idx++] ?? startingForecast, stale: false }),
+      prefs: METRIC,
+      intervalMs: 60_000,
+      write: (t) => writes.push(t),
+      maxPolls: 2,
+      nowUtc: () => NOW,
+      sleep: async () => {},
+      label: "Port\u001b]0;pwn\u0007\r\nland\u009b31m\u009d0;pwn\u009c",
+    });
+    const dryLine = buildOneLine(dryForecast, METRIC, NOW);
+    const startingLine = buildOneLine(startingForecast, METRIC, NOW);
+    const expectedDescribe = describeNowcast(deriveNowcast(startingForecast, NOW));
+    const statusWrites = writes.filter((w) => w !== "\x07" && w !== `${expectedDescribe}\n`);
+    expect(statusWrites).toEqual([
+      `Port]0;pwnland31m0;pwn: ${dryLine}\n`,
+      `Port]0;pwnland31m0;pwn: ${startingLine}\n`,
+    ]);
+    for (const w of statusWrites) {
+      const lineBody = w.slice(0, -1);
+      for (const ch of lineBody) {
+        const code = ch.codePointAt(0) ?? 0;
+        expect(code <= 0x1f || (code >= 0x7f && code <= 0x9f)).toBe(false);
+      }
+    }
+    expect(writes.filter((w) => w === "\x07").length).toBe(1);
+    expect(writes).toContain(`${expectedDescribe}\n`);
+  });
+
+  test("omits ': ' prefix when label becomes empty after stripping control characters", async () => {
+    const dryForecast = makeForecast({ minutely15: [bucket(-15, 0), bucket(0, 0)] });
+    const writes: string[] = [];
+    await runWatch({
+      fetch: async () => ({ forecast: dryForecast, stale: false }),
+      prefs: METRIC,
+      intervalMs: 60_000,
+      write: (t) => writes.push(t),
+      maxPolls: 1,
+      nowUtc: () => NOW,
+      sleep: async () => {},
+      label: "\u001b\u0007\r\n\u007f\u009b\u009d\u009c",
+    });
+    const dryLine = buildOneLine(dryForecast, METRIC, NOW);
+    expect(writes).toEqual([`${dryLine}\n`]);
+  });
+
   test("poll interval derived with the refresh margin stays above the cache TTL and every poll fetches", async () => {
     const maxAgeMinutes = 10;
     const intervalMs = refreshLoopPeriodMs(maxAgeMinutes);
