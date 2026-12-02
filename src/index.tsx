@@ -10,7 +10,7 @@ import { loadConfig } from "./lib/config/load";
 import { resolveDisplayPrefs, type TuiConfig } from "./lib/config/schema";
 import { selectProvider } from "./lib/providers/select";
 import { formatFfiUnavailableMessage, probeFfiAvailable } from "./lib/runtime/ffi";
-import { cachedForecast } from "./lib/weather/cache";
+import { cachedForecast, forecastWindowFor } from "./lib/weather/cache";
 import { resolveTerminalAppearance } from "./theme/detect";
 
 function stderr(message: string): void {
@@ -68,7 +68,7 @@ async function runOneLine(args: CliArgs): Promise<number> {
   const { forecast } = await cachedForecast(
     provider,
     { latitude, longitude },
-    { maxAgeMinutes: config.refresh_minutes },
+    { maxAgeMinutes: config.refresh_minutes, window: forecastWindowFor(config) },
   );
   const nowUtc = new Date().toISOString();
   const prefs = resolveDisplayPrefs(config);
@@ -132,7 +132,12 @@ async function runWatchCli(args: CliArgs): Promise<number> {
   const prefs = resolveDisplayPrefs(config);
   const maxAgeMinutes = args.interval ?? config.refresh_minutes;
   const intervalMs = refreshLoopPeriodMs(maxAgeMinutes);
-  const fetcher = () => cachedForecast(provider, { latitude, longitude }, { maxAgeMinutes });
+  const fetcher = () =>
+    cachedForecast(
+      provider,
+      { latitude, longitude },
+      { maxAgeMinutes, window: forecastWindowFor(config) },
+    );
   const write = (text: string) => process.stdout.write(text);
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const onSigint = () => {

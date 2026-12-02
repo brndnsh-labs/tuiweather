@@ -11,18 +11,26 @@ import {
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { refreshLoopPeriodMs } from "../../src/app/store";
-import { ProviderError, type WeatherProvider } from "../../src/lib/providers/types";
+import { createStoreInstance, refreshLoopPeriodMs } from "../../src/app/store";
+import { DEFAULT_CONFIG, type TuiConfig } from "../../src/lib/config/schema";
+import { buildForecastUrl, OPENMETEO_PROVIDER_ID } from "../../src/lib/providers/openmeteo/client";
+import {
+  type ForecastWindow,
+  ProviderError,
+  type WeatherProvider,
+} from "../../src/lib/providers/types";
 import {
   CACHE_SCHEMA_VERSION,
   type CacheIo,
   cachedForecast,
   cacheKey,
   cacheRoot,
+  forecastWindowFor,
   ORPHAN_TTL_MS,
   sweepStaleCacheFiles,
 } from "../../src/lib/weather/cache";
 import type { GeoPoint, NormalizedForecast } from "../../src/lib/weather/types";
+import { stubNullAirQualityFetcher } from "../helpers";
 
 const NOW = "2026-08-24T12:00:00.000Z";
 const PORTLAND: GeoPoint = { latitude: 45.5202, longitude: -122.6765 };
@@ -140,6 +148,32 @@ describe("cacheKey", () => {
     expect(cacheKey("nws", 45.5202, -122.6765, { forecastDays: 3 })).not.toBe(
       cacheKey("nws", 45.5202, -122.6765, { forecastDays: 14 }),
     );
+  });
+});
+
+describe("forecastWindowFor", () => {
+  test("extracts daily_days and hourly_hours from config", () => {
+    expect(forecastWindowFor(DEFAULT_CONFIG)).toEqual({
+      forecastDays: DEFAULT_CONFIG.daily_days,
+      forecastHours: DEFAULT_CONFIG.hourly_hours,
+    });
+
+    const custom: TuiConfig = { ...DEFAULT_CONFIG, daily_days: 10, hourly_hours: 48 };
+    expect(forecastWindowFor(custom)).toEqual({
+      forecastDays: 10,
+      forecastHours: 48,
+    });
+  });
+
+  test("pins forecast_hours when passed to Open-Meteo buildForecastUrl", () => {
+    const defaultParams = new URL(buildForecastUrl(PORTLAND, forecastWindowFor(DEFAULT_CONFIG)))
+      .searchParams;
+    expect(defaultParams.get("forecast_hours")).toBe(String(DEFAULT_CONFIG.hourly_hours));
+
+    const custom: TuiConfig = { ...DEFAULT_CONFIG, daily_days: 10, hourly_hours: 36 };
+    const customParams = new URL(buildForecastUrl(PORTLAND, forecastWindowFor(custom)))
+      .searchParams;
+    expect(customParams.get("forecast_hours")).toBe("36");
   });
 });
 
@@ -430,6 +464,68 @@ describe("cachedForecast", () => {
     expect(result.forecast).toEqual(fresh);
     expect(io.removed).toEqual([KEY]);
     expect(JSON.parse(io.store.get(KEY) ?? "{}").version).toBe(CACHE_SCHEMA_VERSION);
+  });
+
+  test("CLI window and store options share one cache entry for the same location and config", async () => {
+    const config: TuiConfig = {
+      ...DEFAULT_CONFIG,
+      daily_days: 10,
+      hourly_hours: 36,
+      locations: [
+        {
+          slug: "portland",
+          label: "Portland",
+          latitude: PORTLAND.latitude,
+          longitude: PORTLAND.longitude,
+        },
+      ],
+    };
+    const io = memoryIo();
+    const provider = stubProvider(async () => makeForecast(21));
+    const cliWindow = forecastWindowFor(config);
+
+    const cliResult = await cachedForecast(
+      provider,
+      PORTLAND,
+      { maxAgeMinutes: config.refresh_minutes, nowUtc: NOW, window: cliWindow },
+      io,
+    );
+    expect(provider.calls()).toBe(1);
+    expect(cliResult.stale).toBe(false);
+
+    let storeOpts: { maxAgeMinutes: number; window: ForecastWindow; provider?: string } | undefined;
+    const store = createStoreInstance({
+      fetchForecast: async (location, opts) => {
+        storeOpts = opts;
+        return cachedForecast(
+          provider,
+          location,
+          { maxAgeMinutes: opts.maxAgeMinutes, nowUtc: NOW, window: opts.window },
+          io,
+        );
+      },
+      fetchAirQuality: stubNullAirQualityFetcher,
+    });
+    try {
+      store.setState({ config });
+      await store.getState().loadForecast("portland");
+
+      expect(storeOpts).toBeDefined();
+      expect(storeOpts?.window).toEqual(cliWindow);
+      expect(cacheKey(provider.id, PORTLAND.latitude, PORTLAND.longitude, cliWindow)).toBe(
+        cacheKey(provider.id, PORTLAND.latitude, PORTLAND.longitude, storeOpts?.window),
+      );
+      expect(
+        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, cliWindow),
+      ).toBe(
+        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, storeOpts?.window),
+      );
+      expect(provider.calls()).toBe(1);
+      expect(io.store.size).toBe(1);
+      expect(store.getState().forecastBySlug.portland?.forecast.current.temperatureC).toBe(21);
+    } finally {
+      store.getState().dispose();
+    }
   });
 });
 

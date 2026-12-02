@@ -97,6 +97,43 @@ describe("parseArgs", () => {
     });
   });
 
+  test("accepts coordinates with --one-line, --json, or watch", () => {
+    expect(parseArgs(["--one-line", "--lat", "45.52", "--lon", "-122.67"])).toEqual({
+      command: "run",
+      oneLine: true,
+      location: null,
+      latLon: { latitude: 45.52, longitude: -122.67 },
+      json: false,
+      interval: null,
+    });
+    expect(parseArgs(["--json", "--lat", "45.52", "--lon", "-122.67"])).toEqual({
+      command: "run",
+      oneLine: false,
+      location: null,
+      latLon: { latitude: 45.52, longitude: -122.67 },
+      json: true,
+      interval: null,
+    });
+    expect(parseArgs(["watch", "--lat", "45.52", "--lon", "-122.67"])).toEqual({
+      command: "watch",
+      oneLine: false,
+      location: null,
+      latLon: { latitude: 45.52, longitude: -122.67 },
+      json: false,
+      interval: null,
+    });
+  });
+
+  test("rejects coordinates without --one-line, --json, or watch", () => {
+    expect(() => parseArgs(["--lat", "45.52", "--lon", "-122.67"])).toThrow(UsageError);
+    expect(() => parseArgs(["--lat", "45.52", "--lon", "-122.67"])).toThrow(
+      "--lat/--lon requires --one-line, --json, or watch",
+    );
+    expect(() => parseArgs(["--lat", "0", "--lon", "0"])).toThrow(
+      "--lat/--lon requires --one-line, --json, or watch",
+    );
+  });
+
   test("coordinates require both halves", () => {
     expect(() => parseArgs(["--lat", "45.5"])).toThrow("--lat and --lon must be given together");
     expect(() => parseArgs(["--lon", "-122.7"])).toThrow("--lat and --lon must be given together");
@@ -127,6 +164,10 @@ describe("parseArgs", () => {
     expect(HELP_TEXT).toContain("--lat <num>");
     expect(HELP_TEXT).toContain("--lon <num>");
     expect(HELP_TEXT).toContain("--json");
+    expect(HELP_TEXT).toContain("requires --lon and --one-line, --json, or watch");
+    expect(HELP_TEXT).toContain("requires --lat and --one-line, --json, or watch");
+    expect(USAGE).toContain("usage: tuiweather [--location <slug>]");
+    expect(USAGE).toContain("(--one-line [--json] | --json)");
   });
 
   test("parses watch command", () => {
@@ -191,6 +232,7 @@ test("one-line mode directs an unconfigured user to interactive setup", async ()
 });
 
 test.each([
+  [["--lat", "45.52", "--lon", "-122.67"], "--lat/--lon requires --one-line, --json, or watch"],
   [["--one-line", "--lat", "45.52"], "--lat and --lon must be given together"],
   [
     ["--one-line", "--lat", "45.52", "--lon", "-122.67", "--location", "portland"],

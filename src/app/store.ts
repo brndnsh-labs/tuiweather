@@ -10,7 +10,7 @@ import { DEFAULT_CONFIG, resolveDisplayPrefs, type TuiConfig } from "../lib/conf
 import { searchLocations as geocodeLocations } from "../lib/providers/openmeteo/geocoding";
 import { selectProvider } from "../lib/providers/select";
 import type { ForecastWindow, GeocodingResult, ProviderId } from "../lib/providers/types";
-import { cachedAirQuality, cachedForecast } from "../lib/weather/cache";
+import { cachedAirQuality, cachedForecast, forecastWindowFor } from "../lib/weather/cache";
 import type { AirQuality, GeoPoint, NormalizedForecast } from "../lib/weather/types";
 
 export type ForecastFetcher = (
@@ -360,10 +360,7 @@ export function createStoreInstance(deps: StoreDeps = prodDeps()) {
               {
                 maxAgeMinutes: opts?.bypassCache === true ? 0 : get().config.refresh_minutes,
                 provider: state.config.provider,
-                window: {
-                  forecastDays: state.config.daily_days,
-                  forecastHours: state.config.hourly_hours,
-                },
+                window: forecastWindowFor(state.config),
               },
             );
             set((s) => ({

@@ -141,6 +141,16 @@ export interface CacheIo {
   remove(key: string): Promise<void>;
 }
 
+export function forecastWindowFor(config: {
+  daily_days: number;
+  hourly_hours: number;
+}): ForecastWindow {
+  return {
+    forecastDays: config.daily_days,
+    forecastHours: config.hourly_hours,
+  };
+}
+
 export function cacheKey(
   providerId: string,
   latitude: number,

@@ -27,6 +27,7 @@ import {
 } from "../../src/features/hourly/HourlyStrip";
 import { displayWidth } from "../../src/lib/weather/format";
 import type { Condition, HourlyPoint } from "../../src/lib/weather/types";
+import { buildPalette, contrastRatio, FOREGROUND_CONTRAST_FLOOR } from "../../src/theme/palette";
 
 const NOW = "2026-08-24T16:15:00.000Z";
 
@@ -414,6 +415,25 @@ describe("chartSegmentsForRow", () => {
       { text: "███", fg: colFg[0] ?? dim },
     ]);
   });
+});
+
+describe("tempColumnColors contrast", () => {
+  const temps = Array.from({ length: 46 }, (_, i) => i - 5);
+
+  for (const ink of ["dark", "light"] as const) {
+    for (const isDay of [true, false]) {
+      test(`every column meets the contrast floor (${ink} ink, ${isDay ? "day" : "night"})`, () => {
+        const palette = buildPalette("auto", isDay, ink, null);
+        const colors = tempColumnColors(temps, palette.tempCold, palette.tempWarm, palette.surface);
+        expect(colors).toHaveLength(temps.length);
+        for (const color of colors) {
+          expect(contrastRatio(color, palette.surface)).toBeGreaterThanOrEqual(
+            FOREGROUND_CONTRAST_FLOOR,
+          );
+        }
+      });
+    }
+  }
 });
 
 describe("layout floors", () => {
