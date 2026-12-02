@@ -63,10 +63,30 @@ test("the packed artifact contains only the supported product surface and can ex
       `tuiweather ${packageJson.version}`,
     );
 
-    const entryJs = readFileSync(join(packageRoot, "dist", "index.js"), "utf8");
-    expect(entryJs).not.toContain("@opentui/core");
-    expect(entryJs).not.toContain("react-devtools-core");
-    expect(entryJs).not.toContain("react-reconciler");
+    const eagerQueue = ["dist/index.js"];
+    const eagerChunks = new Set<string>();
+    while (eagerQueue.length > 0) {
+      const rel = eagerQueue.shift();
+      if (!rel || eagerChunks.has(rel)) continue;
+      eagerChunks.add(rel);
+      const code = readFileSync(join(packageRoot, rel), "utf8");
+      for (const match of code.matchAll(
+        /(?:^|[;\s}])(?:import|export)\s+(?:[^"']*?\s+from\s*)?["'](\.\/[^"']+\.js)["']/g,
+      )) {
+        const target = match[1]?.slice(2);
+        if (target) eagerQueue.push(`dist/${target}`);
+      }
+    }
+    expect(eagerChunks.size).toBeGreaterThanOrEqual(1);
+    for (const chunk of eagerChunks) {
+      const code = readFileSync(join(packageRoot, chunk), "utf8");
+      expect(code).not.toContain("react-reconciler");
+      expect(code).not.toContain("createCliRenderer");
+      expect(code).not.toContain("AppearanceApp");
+      expect(code).not.toContain("resolveTerminalAppearance");
+      expect(code).not.toContain("appStore");
+      expect(code).not.toContain("react-devtools-core");
+    }
 
     const distJsFiles = files.filter((path) => path.startsWith("dist/") && path.endsWith(".js"));
     expect(distJsFiles.length).toBeGreaterThan(1);
