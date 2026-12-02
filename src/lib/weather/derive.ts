@@ -1,4 +1,4 @@
-import type { HourlyPoint, NormalizedForecast, PrecipInterval } from "./types";
+import type { DailyPoint, HourlyPoint, NormalizedForecast, PrecipInterval } from "./types";
 
 /**
  * Buckets at or above this are wet. Open-Meteo labels each minutely_15 bucket
@@ -423,4 +423,21 @@ export function deriveComfortWindows(f: NormalizedForecast, nowUtc: string): Com
       : null;
 
   return { goOut, headsUp };
+}
+
+export function localDateAtOffset(isoUtc: string, utcOffsetSeconds: number): string | null {
+  const shiftedMs = Date.parse(isoUtc) + utcOffsetSeconds * 1000;
+  if (!Number.isFinite(shiftedMs)) return null;
+  return new Date(shiftedMs).toISOString().slice(0, 10);
+}
+
+export function todayDailyPoint(
+  forecast: NormalizedForecast,
+  nowUtc: string,
+): DailyPoint | undefined {
+  const todayDate = localDateAtOffset(nowUtc, forecast.utcOffsetSeconds);
+  return (
+    (todayDate !== null ? forecast.daily.find((day) => day.dateLocal === todayDate) : undefined) ??
+    forecast.daily[0]
+  );
 }

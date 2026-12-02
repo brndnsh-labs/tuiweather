@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { RangeBar } from "../../components/RangeBar";
-import { localDateAtOffset } from "../../features/daydetail/DayDetailOverlay";
 import { sectionRule } from "../../features/hourly/HourlyStrip";
 import type { DisplayPrefs, TuiConfig } from "../../lib/config/schema";
 import { conditionIcon } from "../../lib/weather/condition-display";
@@ -8,6 +7,7 @@ import {
   deriveNowcast,
   describeNowcast,
   precipGlyph,
+  todayDailyPoint,
   upcomingPrecipSeries,
   WET_MM,
 } from "../../lib/weather/derive";
@@ -160,10 +160,7 @@ export function buildTodayBlock(
   width: number,
   nowUtc: string,
 ): TodayBlock | null {
-  const todayDate = localDateAtOffset(nowUtc, forecast.utcOffsetSeconds);
-  const today =
-    (todayDate !== null ? forecast.daily.find((day) => day.dateLocal === todayDate) : undefined) ??
-    forecast.daily[0];
+  const today = todayDailyPoint(forecast, nowUtc);
   if (!today) return null;
   const loLabel = formatTemp(today.tempMinC, prefs.temp);
   const hiLabel = formatTemp(today.tempMaxC, prefs.temp);

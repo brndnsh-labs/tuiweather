@@ -2,13 +2,15 @@ import { describe, expect, test } from "bun:test";
 import {
   deriveNowcast,
   describeNowcast,
+  localDateAtOffset,
   precipGlyph,
+  todayDailyPoint,
   todayPrecipWindow,
   upcomingPrecipBuckets,
   upcomingPrecipSeries,
   WET_MM,
 } from "../../src/lib/weather/derive";
-import type { NormalizedForecast, PrecipInterval } from "../../src/lib/weather/types";
+import type { DailyPoint, NormalizedForecast, PrecipInterval } from "../../src/lib/weather/types";
 
 const DAY = "2026-08-24";
 const MIN = 60_000;
@@ -436,5 +438,68 @@ describe("todayPrecipWindow", () => {
     expect(w?.startUtc).toBe(instant("14:45"));
     expect(w?.endUtc).toBe(instant("15:15"));
     expect(w?.totalMm).toBeCloseTo(0.4);
+  });
+});
+
+function dailyPoint(dateLocal: string, overrides: Partial<DailyPoint> = {}): DailyPoint {
+  return {
+    dateLocal,
+    condition: "clear",
+    tempMinC: 10,
+    tempMaxC: 22,
+    precipSumMm: 0,
+    precipProbabilityMaxPct: 0,
+    sunriseUtc: `${dateLocal}T13:00:00.000Z`,
+    sunsetUtc: `${dateLocal}T02:00:00.000Z`,
+    windSpeedMaxKmh: 12,
+    ...overrides,
+  };
+}
+
+describe("localDateAtOffset", () => {
+  test("shifts UTC instants by positive and negative offsets across midnight", () => {
+    expect(localDateAtOffset("2026-08-24T18:29:59.999Z", 5.5 * 3600)).toBe("2026-08-24");
+    expect(localDateAtOffset("2026-08-24T18:30:00.000Z", 5.5 * 3600)).toBe("2026-08-25");
+    expect(localDateAtOffset("2026-08-25T06:59:59.999Z", -7 * 3600)).toBe("2026-08-24");
+    expect(localDateAtOffset("2026-08-25T07:00:00.000Z", -7 * 3600)).toBe("2026-08-25");
+  });
+
+  test("returns null for invalid timestamps or non-finite offsets", () => {
+    expect(localDateAtOffset("not-a-date", 0)).toBeNull();
+    expect(localDateAtOffset("2026-08-24T12:00:00.000Z", Number.NaN)).toBeNull();
+    expect(localDateAtOffset("2026-08-24T12:00:00.000Z", Number.POSITIVE_INFINITY)).toBeNull();
+  });
+});
+
+describe("todayDailyPoint", () => {
+  test("resolves the matching local-date entry across midnight rollover when daily[0] is yesterday", () => {
+    const yesterday = dailyPoint("2026-08-24", { tempMinC: 5, tempMaxC: 15 });
+    const today = dailyPoint("2026-08-25", { tempMinC: 12, tempMaxC: 26 });
+    const tomorrow = dailyPoint("2026-08-26", { tempMinC: 14, tempMaxC: 28 });
+    const f: NormalizedForecast = {
+      ...forecast([]),
+      utcOffsetSeconds: -7 * 3600,
+      daily: [yesterday, today, tomorrow],
+    };
+
+    expect(todayDailyPoint(f, "2026-08-25T07:30:00.000Z")).toBe(today);
+    expect(todayDailyPoint(f, "2026-08-25T06:59:59.000Z")).toBe(yesterday);
+  });
+
+  test("falls back to daily[0] when no entry matches the local date or timestamp is invalid", () => {
+    const stale = dailyPoint("2026-08-23", { tempMinC: 7, tempMaxC: 18 });
+    const next = dailyPoint("2026-08-24", { tempMinC: 9, tempMaxC: 20 });
+    const f: NormalizedForecast = {
+      ...forecast([]),
+      utcOffsetSeconds: 0,
+      daily: [stale, next],
+    };
+
+    expect(todayDailyPoint(f, "2026-08-25T12:00:00.000Z")).toBe(stale);
+    expect(todayDailyPoint(f, "invalid")).toBe(stale);
+  });
+
+  test("returns undefined when daily is empty", () => {
+    expect(todayDailyPoint(forecast([]), "2026-08-24T12:00:00.000Z")).toBeUndefined();
   });
 });
