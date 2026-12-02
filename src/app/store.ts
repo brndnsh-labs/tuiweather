@@ -3,7 +3,6 @@ import {
   setInterval as timersSetInterval,
 } from "node:timers";
 import { create } from "zustand";
-import { uniqueSlug } from "../features/search/SearchOverlay";
 import { loadConfig } from "../lib/config/load";
 import { saveConfig } from "../lib/config/save";
 import { DEFAULT_CONFIG, resolveDisplayPrefs, type TuiConfig } from "../lib/config/schema";
@@ -12,6 +11,10 @@ import { selectProvider } from "../lib/providers/select";
 import type { ForecastWindow, GeocodingResult, ProviderId } from "../lib/providers/types";
 import { cachedAirQuality, cachedForecast, forecastWindowFor } from "../lib/weather/cache";
 import type { AirQuality, GeoPoint, NormalizedForecast } from "../lib/weather/types";
+import { MIN_REFRESH_LOOP_PERIOD_MS, REFRESH_LOOP_MARGIN_MS, refreshLoopPeriodMs } from "./refresh";
+import { uniqueSlug } from "./slug";
+
+export { MIN_REFRESH_LOOP_PERIOD_MS, REFRESH_LOOP_MARGIN_MS, refreshLoopPeriodMs };
 
 export type ForecastFetcher = (
   location: GeoPoint,
@@ -42,19 +45,6 @@ const DEFAULT_REFRESH_TIMERS: RefreshTimerDeps = {
   },
   clearInterval: (handle) => timersClearInterval(handle as NodeJS.Timeout),
 };
-
-export const REFRESH_LOOP_MARGIN_MS = 30_000;
-export const MIN_REFRESH_LOOP_PERIOD_MS = 60_000 + REFRESH_LOOP_MARGIN_MS;
-
-/**
- * Cache freshness is compared inclusively at `refresh_minutes`
- * (`age <= TTL` is a hit), so a loop scheduled at or below the TTL gets served
- * its own cache entry on alternating ticks. The period therefore sits strictly
- * above the TTL, by `REFRESH_LOOP_MARGIN_MS`, so every tick refetches.
- */
-export function refreshLoopPeriodMs(refreshMinutes: number): number {
-  return Math.max(MIN_REFRESH_LOOP_PERIOD_MS, refreshMinutes * 60_000 + REFRESH_LOOP_MARGIN_MS);
-}
 
 export interface ForecastEntry {
   forecast: NormalizedForecast;

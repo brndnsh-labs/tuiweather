@@ -63,6 +63,29 @@ test("the packed artifact contains only the supported product surface and can ex
       `tuiweather ${packageJson.version}`,
     );
 
+    const entryJs = readFileSync(join(packageRoot, "dist", "index.js"), "utf8");
+    expect(entryJs).not.toContain("@opentui/core");
+    expect(entryJs).not.toContain("react-devtools-core");
+    expect(entryJs).not.toContain("react-reconciler");
+
+    const distJsFiles = files.filter((path) => path.startsWith("dist/") && path.endsWith(".js"));
+    expect(distJsFiles.length).toBeGreaterThan(1);
+    for (const distFile of distJsFiles) {
+      const content = readFileSync(join(packageRoot, distFile), "utf8");
+      // @opentui/react inlines its package.json metadata (peerDependencies/devDependencies);
+      // verify no react-devtools-core code, warning, or loader remains in any chunk.
+      const withoutPkgMeta = content.replaceAll(
+        /"react-devtools-core":(?:"[^"]+"|\{optional:(?:!0|true)\})/g,
+        "",
+      );
+      expect(withoutPkgMeta).not.toContain("react-devtools-core");
+      expect(content).not.toContain("connectToDevTools");
+      expect(content).not.toContain("__REACT_DEVTOOLS_COMPONENT_FILTERS__");
+      expect(content).not.toContain("react.development.js");
+      expect(content).not.toContain("react-reconciler.development.js");
+      expect(content).not.toContain("Maximum update depth exceeded");
+    }
+
     const bin = await Bun.file(join(ROOT, "bin", "tuiweather.js")).text();
     expect(bin.startsWith("#!/usr/bin/env node")).toBe(true);
     expect(bin.includes("--experimental-ffi")).toBe(true);
