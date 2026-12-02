@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { buildLocationEntry } from "../../src/features/search/SearchOverlay";
 import {
   buildGeocodingUrl,
   parseGeocodingResponse,
@@ -52,9 +53,10 @@ const HOSTILE_BODY = {
       latitude: 43.6045,
       longitude: 1.4442,
       country: "France\u0007",
-      country_code: "FR",
+      country_code: "FR\u001b\u009b",
       admin1: "Occitanie\u001b[31m",
       admin2: "Gers\u001b",
+      timezone: "Europe/Paris\u009d0;pwn\u009c",
     },
   ],
   generationtime_ms: 0.4,
@@ -225,13 +227,72 @@ describe("searchLocations name sanitization", () => {
       country_code: "FR",
       admin1: "Occitanie[31m",
       admin2: "Gers",
+      timezone: "Europe/Paris0;pwn",
     });
     for (const value of Object.values(host ?? {})) {
       if (typeof value !== "string") continue;
       for (const ch of value) {
         const code = ch.codePointAt(0) ?? 0;
-        expect(code <= 0x1f || code === 0x7f).toBe(false);
+        expect(code <= 0x1f || (code >= 0x7f && code <= 0x9f)).toBe(false);
       }
+    }
+  });
+
+  test("parseGeocodingResponse strips C0 and C1 from all string fields and buildLocationEntry yields control-free label without admin1", () => {
+    const [withoutAdmin1, withAdmin1] = parseGeocodingResponse({
+      results: [
+        {
+          id: 3413829,
+          name: "Reykjavík\u009b[31m",
+          latitude: 64.1466,
+          longitude: -21.9426,
+          country: "Iceland\u0080\u009f",
+          country_code: "IS\u001b]0;pwn\u0007\u009d\u009c",
+          admin2: "Capital\u0090",
+          timezone: "Atlantic/Reykjavik\u001b\u009b",
+        },
+        {
+          id: 3448439,
+          name: "São Paulo\u0007",
+          latitude: -23.5505,
+          longitude: -46.6333,
+          country: "Brazil\u009b",
+          country_code: "BR\u0080",
+          admin1: "São Paulo\u001b\u009d",
+          admin2: "São Paulo\u007f\u009f",
+          timezone: "America/Sao_Paulo\u009c",
+        },
+      ],
+      generationtime_ms: 0.3,
+    });
+    expect(withoutAdmin1).toEqual({
+      id: 3413829,
+      name: "Reykjavík[31m",
+      latitude: 64.1466,
+      longitude: -21.9426,
+      country: "Iceland",
+      country_code: "IS]0;pwn",
+      admin2: "Capital",
+      timezone: "Atlantic/Reykjavik",
+    });
+    expect(withAdmin1).toEqual({
+      id: 3448439,
+      name: "São Paulo",
+      latitude: -23.5505,
+      longitude: -46.6333,
+      country: "Brazil",
+      country_code: "BR",
+      admin1: "São Paulo",
+      admin2: "São Paulo",
+      timezone: "America/Sao_Paulo",
+    });
+    expect(withoutAdmin1).toBeDefined();
+    if (!withoutAdmin1) return;
+    const entry = buildLocationEntry(withoutAdmin1, []);
+    expect(entry.label).toBe("Reykjavík[31m, IS]0;pwn");
+    for (const ch of entry.label) {
+      const code = ch.codePointAt(0) ?? 0;
+      expect(code <= 0x1f || (code >= 0x7f && code <= 0x9f)).toBe(false);
     }
   });
 

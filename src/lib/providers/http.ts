@@ -2,15 +2,19 @@ import type { z } from "zod";
 import { ProviderError } from "./types";
 
 function isControl(code: number): boolean {
-  return code <= 0x1f || code === 0x7f;
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
 }
 
-export function sanitizeText(text: string, maxChars: number): string {
+export function stripControlChars(text: string): string {
   let out = "";
   for (const ch of text) {
     if (!isControl(ch.codePointAt(0) ?? 0)) out += ch;
   }
-  return out.slice(0, maxChars);
+  return out;
+}
+
+export function sanitizeText(text: string, maxChars: number): string {
+  return stripControlChars(text).slice(0, maxChars);
 }
 
 export function errorReason(

@@ -1,4 +1,5 @@
 import type { DisplayPrefs } from "../lib/config/schema";
+import { stripControlChars } from "../lib/providers/http";
 import { deriveNowcast, describeNowcast, type Nowcast } from "../lib/weather/derive";
 import type { NormalizedForecast } from "../lib/weather/types";
 import { buildOneLine } from "./oneline";
@@ -29,7 +30,8 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     const { forecast } = await opts.fetch();
     const nowUtc = nowUtcFn();
     const rawLine = buildOneLine(forecast, opts.prefs, nowUtc);
-    const line = opts.label != null && opts.label !== "" ? `${opts.label}: ${rawLine}` : rawLine;
+    const safeLabel = opts.label != null ? stripControlChars(opts.label) : "";
+    const line = safeLabel !== "" ? `${safeLabel}: ${rawLine}` : rawLine;
     opts.write(`${line}\n`);
     const next = deriveNowcast(forecast, nowUtc);
     if (prev !== null && shouldBell(prev, next)) {
