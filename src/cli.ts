@@ -15,15 +15,15 @@ export class UsageError extends Error {}
 export const VERSION = packageJson.version;
 
 export const USAGE =
-  "usage: tuiweather [--one-line] [--location <slug> | --lat <num> --lon <num>] [--json]\n       tuiweather watch [--location <slug> | --lat <num> --lon <num>] [--interval <min>]";
+  "usage: tuiweather [--location <slug>]\n       tuiweather (--one-line [--json] | --json) [--location <slug> | --lat <num> --lon <num>]\n       tuiweather watch [--location <slug> | --lat <num> --lon <num>] [--interval <min>]";
 
 export const HELP_TEXT = `${USAGE}
 
 Options:
   --one-line          Print one status line and exit
   --location <slug>   Use a configured location
-  --lat <num>         Latitude (-90 to 90); requires --lon
-  --lon <num>         Longitude (-180 to 180); requires --lat
+  --lat <num>         Latitude (-90 to 90); requires --lon and --one-line, --json, or watch
+  --lon <num>         Longitude (-180 to 180); requires --lat and --one-line, --json, or watch
   --json              Print one-line output as compact JSON instead of plain text
   --interval <min>    Poll interval in minutes (1-120); only with watch
   -h, --help          Show help
@@ -154,6 +154,9 @@ export function parseArgs(argv: string[]): CliArgs {
     throw new UsageError("--lat and --lon must be given together");
   }
   if (lat !== null && lon !== null) {
+    if (args.command === "run" && !args.oneLine && !args.json) {
+      throw new UsageError("--lat/--lon requires --one-line, --json, or watch");
+    }
     args.latLon = { latitude: lat, longitude: lon };
   }
   return args;
