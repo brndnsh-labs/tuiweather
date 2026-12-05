@@ -242,11 +242,15 @@ const MainContent = memo(function MainContent({
   nowcastExpanded,
 }: MainContentProps) {
   const palette = usePalette();
-  const nowcast = deriveNowcast(forecast, nowUtc);
-  const comfort =
-    tier === "md" || tier === "lg"
-      ? deriveComfortWindows(forecast, nowUtc)
-      : { goOut: null, headsUp: null };
+  const instrumentPalette = useMemo(() => panelPalette(palette), [palette]);
+  const nowcast = useMemo(() => deriveNowcast(forecast, nowUtc), [forecast, nowUtc]);
+  const comfort = useMemo(
+    () =>
+      tier === "md" || tier === "lg"
+        ? deriveComfortWindows(forecast, nowUtc)
+        : { goOut: null, headsUp: null },
+    [tier, forecast, nowUtc],
+  );
   const today = todayDailyPoint(forecast, nowUtc);
   const showDaylight =
     panels.details === true && today?.sunriseUtc != null && today?.sunsetUtc != null;
@@ -272,7 +276,6 @@ const MainContent = memo(function MainContent({
   const showDetails = tier !== "sm" && panels.details;
   const detailColWidth = Math.max(18, Math.min(22, Math.floor((width - 26) / 2)));
   const heroWidth = showDetails ? width - detailColWidth * 2 - 2 : width;
-  const instrumentPalette = panelPalette(palette);
 
   return (
     <scrollbox
@@ -418,7 +421,10 @@ export function App(props: AppProps = {}) {
     activeSlug === null ? undefined : config.locations.find((loc) => loc.slug === activeSlug);
   const label = activeLocation?.label ?? "tuiweather";
   const nowMs = useNowMs(props.nowMs);
-  const nowUtc = props.nowUtc ?? new Date(nowMs).toISOString();
+  const nowUtc = useMemo(
+    () => props.nowUtc ?? new Date(nowMs).toISOString(),
+    [props.nowUtc, nowMs],
+  );
   const tier = viewport.tier;
   const forecast = entry?.forecast;
   const onboardingOpen =
@@ -437,7 +443,7 @@ export function App(props: AppProps = {}) {
       renderer.setTerminalTitle(title);
     } catch {}
   }, [renderer, title]);
-  const deleteArmed = isDeleteArmed(deleteArmedAtMs, nowMs);
+  const deleteArmed = isDeleteArmed(deleteArmedAtMs, props.nowMs ?? Date.now());
   const actionError = isActionErrorActive(lastActionErrorAtMs, Date.now())
     ? lastActionError
     : undefined;
@@ -612,18 +618,30 @@ export function App(props: AppProps = {}) {
 
   const forecastVisible =
     forecast !== undefined && !helpOpen && !overlayOpen && !locationsOpen && dayDetailDate === null;
-  const overflowEstimate =
-    forecastVisible && forecast
-      ? estimateMainContentRows({
-          tier,
-          width: mainWidth,
-          forecast,
-          panels: config.panels,
-          nowUtc,
-          hourlyInspectTimeUtc,
-          nowcastExpanded,
-        })
-      : null;
+  const overflowEstimate = useMemo(
+    () =>
+      forecastVisible && forecast
+        ? estimateMainContentRows({
+            tier,
+            width: mainWidth,
+            forecast,
+            panels: config.panels,
+            nowUtc,
+            hourlyInspectTimeUtc,
+            nowcastExpanded,
+          })
+        : null,
+    [
+      forecastVisible,
+      forecast,
+      tier,
+      mainWidth,
+      config.panels,
+      nowUtc,
+      hourlyInspectTimeUtc,
+      nowcastExpanded,
+    ],
+  );
   const statusRows = deleteArmed
     ? 1
     : actionError !== undefined
