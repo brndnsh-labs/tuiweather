@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testRender } from "@opentui/react/test-utils";
-import { App } from "../../src/app/App";
+import { App, estimateMainContentRows } from "../../src/app/App";
 import { createStoreInstance, type ForecastFetcher, type WeatherStore } from "../../src/app/store";
 import type { NormalizedForecast } from "../../src/lib/weather/types";
 import { stubNullAirQualityFetcher } from "../helpers";
@@ -48,7 +48,7 @@ const MINUTELY15 = [
   bucket("15:45", 0, null),
 ];
 
-function makeForecast(): NormalizedForecast {
+function makeForecast(overrides: Partial<NormalizedForecast> = {}): NormalizedForecast {
   return {
     providerId: "openmeteo",
     location: { latitude: 45.52, longitude: -122.68 },
@@ -74,6 +74,7 @@ function makeForecast(): NormalizedForecast {
     minutely15: MINUTELY15,
     hourly: [],
     daily: [],
+    ...overrides,
   };
 }
 
@@ -86,12 +87,11 @@ afterEach(async () => {
   }
 });
 
-async function makeStore(): Promise<WeatherStore> {
+async function makeStore(forecast: NormalizedForecast = makeForecast()): Promise<WeatherStore> {
   const dir = await mkdtemp(join(tmpdir(), "tuiweather-nowcast-expand-"));
   tmpDirs.push(dir);
   const configPath = join(dir, "config.toml");
   await writeFile(configPath, CONFIG_TOML, "utf8");
-  const forecast = makeForecast();
   const fetcher: ForecastFetcher = () => Promise.resolve({ forecast, stale: false });
   return createStoreInstance({
     configPath,
@@ -132,6 +132,43 @@ async function waitUntilFrame(
 // under the 15:00 bucket (col 3) — endUtc-keyed per hard rule 3.
 const EXPANDED_BAR = "▁▃90%▁▁";
 const EXPANDED_LABEL = "   15  ";
+
+async function expectLgExpandCollapse(width: number, expectSidebarNow: boolean) {
+  const store = await makeStore();
+  const setup = await testRender(<App store={store} nowMs={NOW_MS} nowUtc={NOW} />, {
+    width,
+    height: 30,
+  });
+  try {
+    await setup.flush();
+    const before = await waitUntilFrame(
+      setup,
+      (f) =>
+        f.includes("CURRENT CONDITIONS") &&
+        !f.includes("syncing…") &&
+        (!expectSidebarNow || f.includes("now · m")),
+    );
+    if (expectSidebarNow) {
+      expect(before).toContain("now · m");
+    } else {
+      expect(before).not.toContain("now · m");
+    }
+    expect(before).not.toContain(EXPANDED_BAR);
+
+    await setup.mockInput.pressKeys(["m"]);
+    const expanded = await waitUntilFrame(setup, (f) => f.includes(EXPANDED_BAR));
+    expect(expanded).toContain(EXPANDED_BAR);
+    expect(expanded).toContain(EXPANDED_LABEL);
+    expect(store.getState().nowcastExpanded).toBe(true);
+
+    await setup.mockInput.pressKeys(["m"]);
+    const collapsed = await waitUntilFrame(setup, (f) => !f.includes(EXPANDED_BAR));
+    expect(collapsed).toBe(before);
+    expect(store.getState().nowcastExpanded).toBe(false);
+  } finally {
+    await setup.renderer.destroy();
+  }
+}
 
 describe("nowcast minutely-15 expansion", () => {
   test("m reveals a labeled bar matching the fixture buckets, including peak probability", async () => {
@@ -193,6 +230,78 @@ describe("nowcast minutely-15 expansion", () => {
       await setup.mockInput.pressKeys(["m"]);
       await sleep(30);
       expect(store.getState().nowcastExpanded).toBe(false);
+    } finally {
+      await setup.renderer.destroy();
+    }
+  });
+
+  test("m expands and collapses the main nowcast banner on wide lg (120x30)", async () => {
+    await expectLgExpandCollapse(120, true);
+  });
+
+  test("m expands and collapses the main nowcast banner on slim lg (100x30)", async () => {
+    await expectLgExpandCollapse(100, false);
+  });
+
+  test("estimateMainContentRows adds 4 rows on lg when nowcast is expanded and panel is enabled", () => {
+    const forecast = makeForecast();
+    const base = { tier: "lg" as const, width: 90, forecast, nowUtc: NOW };
+    const enabledCollapsed = estimateMainContentRows({
+      ...base,
+      panels: { nowcast: true, details: false, hourly: false, daily: false },
+      nowcastExpanded: false,
+    });
+    const enabledExpanded = estimateMainContentRows({
+      ...base,
+      panels: { nowcast: true, details: false, hourly: false, daily: false },
+      nowcastExpanded: true,
+    });
+    expect(enabledCollapsed).not.toBeNull();
+    expect(enabledExpanded).toBe((enabledCollapsed ?? 0) + 4);
+
+    const disabledCollapsed = estimateMainContentRows({
+      ...base,
+      panels: { nowcast: false, details: false, hourly: false, daily: false },
+      nowcastExpanded: false,
+    });
+    const disabledExpanded = estimateMainContentRows({
+      ...base,
+      panels: { nowcast: false, details: false, hourly: false, daily: false },
+      nowcastExpanded: true,
+    });
+    expect(disabledCollapsed).not.toBeNull();
+    expect(disabledExpanded).toBe(disabledCollapsed);
+  });
+
+  test.each([
+    {
+      label: "dry minutely15 buckets",
+      forecast: makeForecast({
+        minutely15: MINUTELY15.map((b) => ({ ...b, precipMm: 0, probabilityPct: 0 })),
+      }),
+    },
+    {
+      label: "unavailable minute precip",
+      forecast: makeForecast({ hasMinutePrecip: false, minutely15: [] }),
+    },
+  ])("m is a no-op on lg (120x30) when nowcast is $label", async ({ forecast }) => {
+    const store = await makeStore(forecast);
+    const setup = await testRender(<App store={store} nowMs={NOW_MS} nowUtc={NOW} />, {
+      width: 120,
+      height: 30,
+    });
+    try {
+      await setup.flush();
+      const before = await waitUntilFrame(
+        setup,
+        (f) => f.includes("CURRENT CONDITIONS") && !f.includes("syncing…"),
+      );
+
+      await setup.mockInput.pressKeys(["m"]);
+      await sleep(30);
+      expect(store.getState().nowcastExpanded).toBe(false);
+      const after = await waitUntilFrame(setup, () => true);
+      expect(after).toBe(before);
     } finally {
       await setup.renderer.destroy();
     }
