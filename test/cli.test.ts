@@ -34,6 +34,24 @@ describe("warnStaleDefault", () => {
     expect(lines[0]?.includes("\u0007")).toBe(false);
   });
 
+  test("strips C1 control characters while preserving printable UTF-8", () => {
+    const lines: string[] = [];
+    warnStaleDefault(
+      {
+        ...base,
+        default_location: "Reykjavík\u009b[31m\u009d0;pwned\u009c-São-Paulo",
+        locations: [{ slug: "portland", label: "Portland", latitude: 45.5, longitude: -122.6 }],
+      },
+      (line) => lines.push(line),
+    );
+    expect(lines.length).toBe(1);
+    expect(lines[0]).toContain('default_location "Reykjavík[31m0;pwned-São-Paulo"');
+    for (const ch of lines[0] ?? "") {
+      const code = ch.codePointAt(0) ?? 0;
+      expect(code <= 0x1f || (code >= 0x7f && code <= 0x9f)).toBe(false);
+    }
+  });
+
   test("stays silent when the default resolves or is absent", () => {
     const lines: string[] = [];
     const write = (line: string) => lines.push(line);

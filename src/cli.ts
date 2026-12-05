@@ -1,5 +1,6 @@
 import packageJson from "../package.json";
 import type { TuiConfig } from "./lib/config/schema";
+import { stripControlChars } from "./lib/providers/http";
 
 export interface CliArgs {
   command: "run" | "help" | "version" | "watch";
@@ -62,11 +63,7 @@ export function warnStaleDefault(config: TuiConfig, write: (line: string) => voi
     !config.locations.some((loc) => loc.slug === config.default_location)
   ) {
     const fallback = config.locations[0]?.slug ?? "";
-    let stale = "";
-    for (const ch of config.default_location) {
-      const code = ch.codePointAt(0) ?? 0;
-      if (code > 0x1f && code !== 0x7f) stale += ch;
-    }
+    const stale = stripControlChars(config.default_location);
     write(
       `warning: default_location "${stale}" does not match any [[locations]] slug — using "${fallback}"`,
     );
