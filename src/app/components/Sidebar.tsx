@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { RangeBar } from "../../components/RangeBar";
 import { sectionRule } from "../../features/hourly/HourlyStrip";
 import type { DisplayPrefs, TuiConfig } from "../../lib/config/schema";
@@ -287,7 +287,8 @@ export const Sidebar = memo(function Sidebar({
   height,
   viewportWidth,
 }: SidebarProps) {
-  const palette = panelPalette(usePalette());
+  const basePalette = usePalette();
+  const palette = useMemo(() => panelPalette(basePalette), [basePalette]);
   const config = store((s) => s.config);
   const activeSlug = store((s) => s.activeSlug);
 

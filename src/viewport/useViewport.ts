@@ -1,4 +1,4 @@
-import { useTerminalDimensions } from "@opentui/react";
+import { useOnResize, useRenderer } from "@opentui/react";
 import { useEffect, useRef, useState } from "react";
 import { MIN_WIDTH, type Tier, tierFor } from "./breakpoints";
 
@@ -67,27 +67,35 @@ function snapshot(width: number, height: number): ViewportInfo {
 }
 
 export function useViewport(debounceMs = 100): ViewportInfo {
-  const dims = useTerminalDimensions();
-  const [view, setView] = useState<ViewportInfo>(() => snapshot(dims.width, dims.height));
+  const renderer = useRenderer();
+  const [view, setView] = useState<ViewportInfo>(() => snapshot(renderer.width, renderer.height));
   const appliedRef = useRef(view);
+  const scheduleRef = useRef<DebouncedTrailing<[number, number]> | null>(null);
 
   useEffect(() => {
-    const target = snapshot(dims.width, dims.height);
-    const applied = appliedRef.current;
-    if (
-      applied.width === target.width &&
-      applied.height === target.height &&
-      applied.tier === target.tier
-    ) {
-      return;
-    }
-    const schedule = debounceTrailing(() => {
+    const schedule = debounceTrailing<[number, number]>((width, height) => {
+      const target = snapshot(width, height);
+      const applied = appliedRef.current;
+      if (
+        applied.width === target.width &&
+        applied.height === target.height &&
+        applied.tier === target.tier
+      ) {
+        return;
+      }
       appliedRef.current = target;
       setView(target);
     }, debounceMs);
-    schedule();
-    return () => schedule.cancel();
-  }, [dims.width, dims.height, debounceMs]);
+    scheduleRef.current = schedule;
+    return () => {
+      schedule.cancel();
+      if (scheduleRef.current === schedule) scheduleRef.current = null;
+    };
+  }, [debounceMs]);
+
+  useOnResize((width, height) => {
+    scheduleRef.current?.(width, height);
+  });
 
   return view;
 }
