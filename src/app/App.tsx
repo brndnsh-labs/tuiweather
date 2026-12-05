@@ -160,7 +160,12 @@ export function estimateMainContentRows(input: MainOverflowInput): number | null
     overviewRows += 1;
   }
   const nowcastKind = deriveNowcast(forecast, nowUtc).kind;
-  if (tier !== "lg" && panels.nowcast && nowcastKind !== "dry" && nowcastKind !== "unavailable") {
+  if (
+    (tier !== "lg" || nowcastExpanded) &&
+    panels.nowcast &&
+    nowcastKind !== "dry" &&
+    nowcastKind !== "unavailable"
+  ) {
     overviewRows += NOWCAST_BANNER_ROWS + (nowcastExpanded ? NOWCAST_EXPANSION_ROWS : 0);
   }
   const comfortRows = comfortRowsFor(tier, forecast, nowUtc);
@@ -316,7 +321,7 @@ const MainContent = memo(function MainContent({
               timeFormat={prefs.timeFormat}
             />
           ) : null}
-          {tier !== "lg" && panels.nowcast ? (
+          {(tier !== "lg" || nowcastExpanded) && panels.nowcast ? (
             <NowcastBanner
               nowcast={nowcast}
               hideWhenDry
@@ -550,6 +555,10 @@ export function App(props: AppProps = {}) {
       exitHourlyInspect: () => store.getState().setHourlyInspectTimeUtc(null),
       toggleNowcastExpanded: () => {
         if (tier === "xs" || !forecast || !store.getState().config.panels.nowcast) return;
+        if (!store.getState().nowcastExpanded) {
+          const kind = deriveNowcast(forecast, nowUtc).kind;
+          if (kind === "dry" || kind === "unavailable") return;
+        }
         store.getState().toggleNowcastExpanded();
       },
       moveHourlyInspect: (delta) => {
