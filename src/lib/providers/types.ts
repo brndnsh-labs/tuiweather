@@ -20,8 +20,15 @@ export interface ForecastWindow {
   forecastHours?: number;
 }
 
+export interface ProviderAttribution {
+  readonly label: string;
+  readonly url: string;
+}
+
 export interface WeatherProvider {
   readonly id: string;
+  readonly attribution: ProviderAttribution;
+  readonly ignoresForecastDays?: boolean;
   getForecast(location: GeoPoint, window?: ForecastWindow): Promise<NormalizedForecast>;
   getAirQuality?: (location: GeoPoint) => Promise<AirQuality>;
 }

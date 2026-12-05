@@ -31,6 +31,7 @@ import { FirstRun } from "../features/onboarding/FirstRun";
 import { SearchOverlay } from "../features/search/SearchOverlay";
 import type { DisplayPrefs, TuiConfig } from "../lib/config/schema";
 import { resolveDisplayPrefs } from "../lib/config/schema";
+import { selectProvider } from "../lib/providers/select";
 import {
   deriveComfortWindows,
   deriveNowcast,
@@ -744,6 +745,8 @@ export function App(props: AppProps = {}) {
     );
   }
 
+  const providerAttribution = selectProvider(config.provider).attribution;
+
   return (
     <ThemeContext value={palette}>
       <box flexDirection="column" width="100%" height="100%" backgroundColor={palette.surface}>
@@ -767,10 +770,8 @@ export function App(props: AppProps = {}) {
                 store={store}
                 width={viewport.width}
                 height={viewport.height}
-                providerLabel={config.provider === "nws" ? "api.weather.gov" : "open-meteo.com"}
-                providerUrl={
-                  config.provider === "nws" ? "https://www.weather.gov/" : "https://open-meteo.com/"
-                }
+                providerLabel={providerAttribution.label}
+                providerUrl={providerAttribution.url}
               />
             ) : null}
             {overlayOpen ? (

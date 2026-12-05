@@ -3,7 +3,6 @@ import { chmod, mkdir, open, readdir, readFile, rename, rm, stat, unlink } from 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { OPENMETEO_PROVIDER_ID } from "../providers/openmeteo/client";
 import { type ForecastWindow, ProviderError, type WeatherProvider } from "../providers/types";
 import type { AirQuality, Condition, GeoPoint, NormalizedForecast } from "./types";
 
@@ -156,12 +155,11 @@ export function cacheKey(
   latitude: number,
   longitude: number,
   window?: ForecastWindow,
+  options?: { ignoresForecastDays?: boolean },
 ): string {
-  // Why: Open-Meteo always fetches DAILY_FORECAST_DAYS regardless of forecastDays (see
-  // openmeteo/client.ts) — keying on it here would fragment the cache across daily_days values
-  // that no longer change what's actually fetched.
-  const forecastDaysTag =
-    providerId === OPENMETEO_PROVIDER_ID ? "*" : (window?.forecastDays ?? "*");
+  // Why: providers that always fetch a fixed daily depth set ignoresForecastDays so changing
+  // daily_days doesn't fragment the cache across values that don't change what's fetched.
+  const forecastDaysTag = options?.ignoresForecastDays ? "*" : (window?.forecastDays ?? "*");
   const windowTag =
     window === undefined ? "" : `|${forecastDaysTag}|${window.forecastHours ?? "*"}`;
   const digest = createHash("sha256")
@@ -315,7 +313,9 @@ export async function cachedForecast(
   const maxAgeMinutes = opts?.maxAgeMinutes ?? DEFAULT_MAX_AGE_MINUTES;
   const nowUtc = opts?.nowUtc ?? new Date().toISOString();
   const nowMs = Date.parse(nowUtc);
-  const key = cacheKey(provider.id, location.latitude, location.longitude, opts?.window);
+  const key = cacheKey(provider.id, location.latitude, location.longitude, opts?.window, {
+    ignoresForecastDays: provider.ignoresForecastDays,
+  });
 
   const raw = await io.read(key);
   const envelope = parseEnvelope(raw);

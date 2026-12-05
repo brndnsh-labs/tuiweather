@@ -228,5 +228,6 @@ export async function fetchForecast(
 
 export const nwsProvider: WeatherProvider = {
   id: NWS_PROVIDER_ID,
+  attribution: { label: "api.weather.gov", url: "https://www.weather.gov/" },
   getForecast: (location, window) => fetchForecast(location, window),
 };

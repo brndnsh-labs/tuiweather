@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createStoreInstance, refreshLoopPeriodMs } from "../../src/app/store";
 import { DEFAULT_CONFIG, type TuiConfig } from "../../src/lib/config/schema";
 import { buildForecastUrl, OPENMETEO_PROVIDER_ID } from "../../src/lib/providers/openmeteo/client";
+import { selectProvider } from "../../src/lib/providers/select";
 import {
   type ForecastWindow,
   ProviderError,
@@ -93,10 +94,13 @@ function memoryIo(seed?: Map<string, string>): MemoryIo {
 
 function stubProvider(
   handler: () => Promise<NormalizedForecast>,
+  opts?: { ignoresForecastDays?: boolean },
 ): WeatherProvider & { calls: () => number } {
   let count = 0;
   return {
     id: "stub",
+    attribution: { label: "stub", url: "https://example.test/" },
+    ignoresForecastDays: opts?.ignoresForecastDays,
     getForecast(location) {
       count += 1;
       void location;
@@ -137,16 +141,74 @@ describe("cacheKey", () => {
     );
   });
 
-  test("openmeteo ignores forecastDays — its real request is always the same depth", () => {
-    expect(cacheKey("openmeteo", 45.5202, -122.6765, { forecastDays: 3 })).toBe(
-      cacheKey("openmeteo", 45.5202, -122.6765, { forecastDays: 14 }),
+  test("ignoresForecastDays collapses forecastDays in cacheKey while preserving forecastHours", () => {
+    expect(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 }, { ignoresForecastDays: true }),
+    ).toBe(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 14 }, { ignoresForecastDays: true }),
     );
-    expect(cacheKey("openmeteo", 45.5202, -122.6765, { forecastDays: 3 })).not.toBe(
-      cacheKey("openmeteo", 45.5202, -122.6765, { forecastDays: 3, forecastHours: 24 }),
+    expect(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 }, { ignoresForecastDays: true }),
+    ).not.toBe(
+      cacheKey(
+        "stub",
+        45.5202,
+        -122.6765,
+        { forecastDays: 3, forecastHours: 24 },
+        { ignoresForecastDays: true },
+      ),
     );
-    // Other providers (e.g. NWS) still vary by forecastDays, since it changes their real slicing.
-    expect(cacheKey("nws", 45.5202, -122.6765, { forecastDays: 3 })).not.toBe(
-      cacheKey("nws", 45.5202, -122.6765, { forecastDays: 14 }),
+
+    // Omitted or false keeps forecastDays in the key.
+    expect(cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 })).not.toBe(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 14 }),
+    );
+    expect(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 }, { ignoresForecastDays: false }),
+    ).toBe(cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 }));
+    expect(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 3 }, { ignoresForecastDays: false }),
+    ).not.toBe(
+      cacheKey("stub", 45.5202, -122.6765, { forecastDays: 14 }, { ignoresForecastDays: false }),
+    );
+
+    // Real providers wire ignoresForecastDays per their fetch semantics.
+    const openmeteo = selectProvider("openmeteo");
+    expect(
+      cacheKey(
+        openmeteo.id,
+        45.5202,
+        -122.6765,
+        { forecastDays: 3 },
+        { ignoresForecastDays: openmeteo.ignoresForecastDays },
+      ),
+    ).toBe(
+      cacheKey(
+        openmeteo.id,
+        45.5202,
+        -122.6765,
+        { forecastDays: 14 },
+        { ignoresForecastDays: openmeteo.ignoresForecastDays },
+      ),
+    );
+
+    const nws = selectProvider("nws");
+    expect(
+      cacheKey(
+        nws.id,
+        45.5202,
+        -122.6765,
+        { forecastDays: 3 },
+        { ignoresForecastDays: nws.ignoresForecastDays },
+      ),
+    ).not.toBe(
+      cacheKey(
+        nws.id,
+        45.5202,
+        -122.6765,
+        { forecastDays: 14 },
+        { ignoresForecastDays: nws.ignoresForecastDays },
+      ),
     );
   });
 });
@@ -516,9 +578,13 @@ describe("cachedForecast", () => {
         cacheKey(provider.id, PORTLAND.latitude, PORTLAND.longitude, storeOpts?.window),
       );
       expect(
-        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, cliWindow),
+        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, cliWindow, {
+          ignoresForecastDays: selectProvider("openmeteo").ignoresForecastDays,
+        }),
       ).toBe(
-        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, storeOpts?.window),
+        cacheKey(OPENMETEO_PROVIDER_ID, PORTLAND.latitude, PORTLAND.longitude, storeOpts?.window, {
+          ignoresForecastDays: selectProvider("openmeteo").ignoresForecastDays,
+        }),
       );
       expect(provider.calls()).toBe(1);
       expect(io.store.size).toBe(1);
@@ -526,6 +592,52 @@ describe("cachedForecast", () => {
     } finally {
       store.getState().dispose();
     }
+  });
+
+  test("cachedForecast shares an entry across forecastDays only when provider.ignoresForecastDays is true", async () => {
+    const ignoringIo = memoryIo();
+    const ignoringProvider = stubProvider(async () => makeForecast(21), {
+      ignoresForecastDays: true,
+    });
+
+    const first = await cachedForecast(
+      ignoringProvider,
+      PORTLAND,
+      { nowUtc: NOW, window: { forecastDays: 3, forecastHours: 24 } },
+      ignoringIo,
+    );
+    const second = await cachedForecast(
+      ignoringProvider,
+      PORTLAND,
+      { nowUtc: NOW, window: { forecastDays: 14, forecastHours: 24 } },
+      ignoringIo,
+    );
+
+    expect(ignoringProvider.calls()).toBe(1);
+    expect(ignoringIo.store.size).toBe(1);
+    expect(first.stale).toBe(false);
+    expect(second.stale).toBe(false);
+    expect(second.forecast).toEqual(first.forecast);
+
+    const strictIo = memoryIo();
+    let temp = 10;
+    const strictProvider = stubProvider(async () => makeForecast(++temp));
+
+    await cachedForecast(
+      strictProvider,
+      PORTLAND,
+      { nowUtc: NOW, window: { forecastDays: 3, forecastHours: 24 } },
+      strictIo,
+    );
+    await cachedForecast(
+      strictProvider,
+      PORTLAND,
+      { nowUtc: NOW, window: { forecastDays: 14, forecastHours: 24 } },
+      strictIo,
+    );
+
+    expect(strictProvider.calls()).toBe(2);
+    expect(strictIo.store.size).toBe(2);
   });
 });
 
