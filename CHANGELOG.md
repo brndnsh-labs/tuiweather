@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here.
 
+## v0.6.1 (2026-12-05)
+
+### Fixes
+- fix(nowcast): render expanded timeline in MainContent on lg tier (#269) (07b13fa)
+- fix(security): strip C0/C1 control characters across geocoding, sanitizeText, and watch output (#266) (6c6063d)
+- fix(cli): pass config forecast window to cachedForecast in --one-line and watch (#264) (3ad917a)
+- fix(app): resolve today's DailyPoint by local date instead of forecast.daily[0] (#263) (7bbbd25)
+- fix(cli): reject --lat/--lon without --one-line, --json, or watch (#262) (fcc31ae)
+- fix(status): truncate error banner to panel width and set explicit palette fg on Spinner (#261) (f5c8e34)
+- fix(a11y): close HelpOverlay on ? toggle and prioritize help Escape over hidden hourly inspect (#260) (31a0ef7)
+- fix(a11y): enforce 4.5:1 contrast floor on HourlyStrip interpolated temperature gradient (#257) (784be57)
+- fix(openmeteo): disallow HTTP redirects across Open-Meteo fetch clients (#259) (cc881e7)
+- fix(store): schedule refresh loops above cache TTL so every tick refetches (#258) (3593876)
+- fix(onboarding): account for paddingX and spare column in FirstRun innerWidth (#256) (c0e76e5)
+
+### Other
+- refactor(providers): move cache-window and attribution rules onto WeatherProvider (#270) (bf8170e)
+- perf(build,cli): lazy-load TUI modules and build React in production mode (#268) (f3e7e10)
+- perf(ui): stabilize useNowMs between ticks, memoize panelPalette, and debounce resize via useOnResize (#267) (2163cf0)
+- docs: sync README keybindings, status rail cutoff, and cycle overlays with live UI (#265) (4090ecb)
+- docs: record the InvalidPhase control-write quirk and live palette listener (#240) (627542f)
+
 ## v0.6.0 (2026-11-27)
 
 ### Features
