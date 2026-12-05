@@ -8,6 +8,11 @@ describe("selectProvider", () => {
   test("returns the open-meteo implementation for the openmeteo id", () => {
     const provider = selectProvider("openmeteo");
     expect(provider.id).toBe(OPENMETEO_PROVIDER_ID);
+    expect(provider.attribution).toEqual({
+      label: "open-meteo.com",
+      url: "https://open-meteo.com/",
+    });
+    expect(provider.ignoresForecastDays).toBe(true);
     expect(typeof provider.getForecast).toBe("function");
     expect(typeof provider.getAirQuality).toBe("function");
   });
@@ -15,6 +20,11 @@ describe("selectProvider", () => {
   test("returns the NWS implementation for the nws id, without air quality", () => {
     const provider = selectProvider("nws");
     expect(provider.id).toBe(NWS_PROVIDER_ID);
+    expect(provider.attribution).toEqual({
+      label: "api.weather.gov",
+      url: "https://www.weather.gov/",
+    });
+    expect(provider.ignoresForecastDays).toBeUndefined();
     expect(typeof provider.getForecast).toBe("function");
     expect(provider.getAirQuality).toBeUndefined();
   });

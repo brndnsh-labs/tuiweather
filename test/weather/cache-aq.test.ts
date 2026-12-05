@@ -52,6 +52,7 @@ function stubProvider(
   let count = 0;
   return {
     id: "stub",
+    attribution: { label: "stub", url: "https://example.test/" },
     getForecast: () => Promise.reject(new Error("not used")),
     getAirQuality() {
       count += 1;
@@ -145,6 +146,7 @@ describe("cachedAirQuality", () => {
     const io = memoryIo();
     const provider: WeatherProvider = {
       id: "stub",
+      attribution: { label: "stub", url: "https://example.test/" },
       getForecast: () => Promise.reject(new Error("no")),
     };
     await expect(cachedAirQuality(provider, PORTLAND, { nowUtc: NOW }, io)).rejects.toBeInstanceOf(

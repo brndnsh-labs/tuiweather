@@ -7,6 +7,8 @@ export type { ProviderId } from "./types";
 
 const openmeteoProvider: WeatherProvider = {
   id: OPENMETEO_PROVIDER_ID,
+  attribution: { label: "open-meteo.com", url: "https://open-meteo.com/" },
+  ignoresForecastDays: true,
   getForecast: (location, window) => fetchOpenMeteoForecast(location, window),
   getAirQuality: (location) => fetchAirQuality(location),
 };
