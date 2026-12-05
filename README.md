@@ -75,7 +75,7 @@ Use `tuiweather --help` for command-line options and `tuiweather --version` to p
 | `i` | Toggle hourly inspect cursor on the hourly strip (`sm`/`md`/`lg`) |
 | `v` | Inspect the selected day (defaults to today) |
 | `,` / `.` | Page the daily list backward / forward through the fetched range |
-| `m` | Expand / collapse the 15-minute nowcast timeline on the `sm`/`md` banner (Open-Meteo) |
+| `m` | Expand / collapse the 15-minute nowcast timeline (`sm`/`md`/`lg`, Open-Meteo) |
 | `l` | Open the locations overlay: switch, set default, delete, reorder |
 | `1`–`9` | Jump to location N by sidebar order (1-based; no-op out of range) |
 | `u` | Toggle metric / imperial units |
