@@ -1,8 +1,5 @@
-import { createCliRenderer } from "@opentui/core";
-import { createRoot } from "@opentui/react";
-import { AppearanceApp } from "./app/AppearanceApp";
 import { buildJsonLine, buildOneLine } from "./app/oneline";
-import { appStore, refreshLoopPeriodMs } from "./app/store";
+import { refreshLoopPeriodMs } from "./app/refresh";
 import { runWatch } from "./app/watch";
 import type { CliArgs } from "./cli";
 import { HELP_TEXT, parseArgs, USAGE, VERSION, warnStaleDefault } from "./cli";
@@ -11,7 +8,6 @@ import { resolveDisplayPrefs, type TuiConfig } from "./lib/config/schema";
 import { selectProvider } from "./lib/providers/select";
 import { formatFfiUnavailableMessage, probeFfiAvailable } from "./lib/runtime/ffi";
 import { cachedForecast, forecastWindowFor } from "./lib/weather/cache";
-import { resolveTerminalAppearance } from "./theme/detect";
 
 function stderr(message: string): void {
   process.stderr.write(`${message}\n`);
@@ -99,22 +95,8 @@ async function runTui(locationArg: string | null): Promise<number> {
     stderr(formatFfiUnavailableMessage(process.versions.node));
     return 1;
   }
-  const renderer = await createCliRenderer({ exitOnCtrlC: true });
-  renderer.on("destroy", () => {
-    appStore.getState().dispose();
-    try {
-      renderer.setTerminalTitle("");
-    } catch {}
-  });
-  const appearancePromise = resolveTerminalAppearance(config.ink, renderer);
-  createRoot(renderer).render(
-    <AppearanceApp
-      initialSlug={initialSlug}
-      appearancePromise={appearancePromise}
-      followPalette={config.ink === "auto"}
-    />,
-  );
-  void appearancePromise.catch(() => undefined);
+  const { launchTui } = await import("./app/tuiEntry");
+  await launchTui(initialSlug, config.ink);
   return 0;
 }
 

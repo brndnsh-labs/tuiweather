@@ -1,9 +1,12 @@
 import { useKeyboard } from "@opentui/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { slugifyCandidate, uniqueSlug } from "../../app/slug";
 import type { LocationEntry, SearchLocationsFn, WeatherStore } from "../../app/store";
 import type { GeocodingResult } from "../../lib/providers/types";
 import { displayWidth, truncateCells } from "../../lib/weather/format";
 import { usePalette } from "../../theme/tokens";
+
+export { slugifyCandidate, uniqueSlug };
 
 export const SEARCH_DEBOUNCE_MS = 300;
 export const SEARCH_BOX_WIDTH = 60;
@@ -37,26 +40,6 @@ function errorMessage(e: unknown): string {
 
 function truncateTo(text: string, width: number): string {
   return truncateCells(text, width);
-}
-
-export function slugifyCandidate(
-  name: string,
-  admin1: string | undefined,
-  countryCode: string | undefined,
-): string {
-  const raw = `${name}${admin1 ? `-${admin1}` : ""}-${countryCode ?? ""}`;
-  const slug = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug.length > 0 ? slug : "location";
-}
-
-export function uniqueSlug(base: string, existing: readonly string[]): string {
-  if (!existing.includes(base)) return base;
-  let n = 2;
-  while (existing.includes(`${base}-${n}`)) n += 1;
-  return `${base}-${n}`;
 }
 
 export function buildLocationEntry(
